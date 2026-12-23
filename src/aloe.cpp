@@ -346,6 +346,9 @@ auto check(std::span<const Value> args, std::span<const Type> expected) -> Runti
 
   for (Usize i = 0; auto type : expected) {
     if (value_type(args[i++]) != type) [[unlikely]] {
+      if (expected.size() == 1) {
+        return error("type error: expected {}, got {}", arg_types(expected), arg_types(args));
+      }
       return error("type error: expected ({}), got ({})", arg_types(expected), arg_types(args));
     }
   }

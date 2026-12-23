@@ -1,2 +1,2 @@
-// expect error: expected string in stringJoin
+// expect error: expected string, got integer in @stringJoin
 @stringJoin(["a", 1], ",")

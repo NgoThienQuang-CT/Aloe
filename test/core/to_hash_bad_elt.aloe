@@ -1,2 +1,2 @@
-// expect error: expected pair in toHash
+// expect error: expected pair, got integer in @toHash
 @toHash([1, 2])

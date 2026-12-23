@@ -1,0 +1,2 @@
+// expect error: expected hash
+@hashKeys([1, 2])

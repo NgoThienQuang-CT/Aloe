@@ -44,6 +44,9 @@ auto check(std::span<const Value> args, std::span<const ValueType> expected) -> 
   unwrap(check(args.size() == expected.size(), "arity error: expected {} arguments, got {}", expected.size(), args.size()));
   for (Usize i = 0; auto type : expected) {
     if (args[i++].type != type) [[unlikely]] {
+      if (expected.size() == 1) {
+        return RuntimeErr(std::format("type error: expected {}, got {}", arg_types(expected), arg_types(args)));
+      }
       return RuntimeErr(std::format("type error: expected ({}), got ({})", arg_types(expected), arg_types(args)));
     }
   }
@@ -274,7 +277,7 @@ aloefn(stringJoin) {
   auto        out = String{};
   for (U32 idx = 0; idx < vec->size; idx++) {
     auto elt = *vec->get(idx);
-    unwrap(check(elt.type == ValueType::String, "type error: expected string in stringJoin, got {}", elt.type_name()));
+    unwrap(check(elt.type == ValueType::String, "type error: expected string, got {}", elt.type_name()));
     if (idx > 0) {
       out += sep;
     }
@@ -354,6 +357,13 @@ aloefn(hashRemove) {
 aloefn(hashLookup) {
   unwrap(check(args[0].type == ValueType::Hash, "type error: expected hash, got {}", args[0].type_name()));
   return Value::from(args[0].as_object<ObjectHash>()->lookup(args[1]).has_value());
+}
+
+aloefn(hashKeys) {
+  unwrap(check(args, ValueType::Hash));
+  auto* vec = vm->gc.create<ObjectVector>();
+  args[0].as_object<ObjectHash>()->for_each([&](const ObjectHashNode::Entry& entry) { vec = vec->push(&vm->gc, entry.key); });
+  return Value::from(vec);
 }
 
 aloefn(type) {
@@ -456,7 +466,7 @@ aloefn(toHash) {
       auto*       hash = vm->gc.create<ObjectHash>();
       for (U32 idx = 0; idx < vec->size; idx++) {
         auto elt = *vec->get(idx);
-        unwrap(check(elt.type == ValueType::Pair, "type error: expected pair in toHash, got {}", elt.type_name()));
+        unwrap(check(elt.type == ValueType::Pair, "type error: expected pair, got {}", elt.type_name()));
         const auto* pair = elt.as_object<ObjectPair>();
         hash             = hash->insert(&vm->gc, pair->fst, pair->snd);
       }
@@ -505,6 +515,7 @@ auto core_initialize(Vm* vm) -> void {
   define(3, hashInsert);
   define(2, hashRemove);
   define(2, hashLookup);
+  define(1, hashKeys);
   define(1, type);
   define(1, length);
   define(1, toString);
