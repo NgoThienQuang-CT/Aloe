@@ -1,0 +1,4 @@
+// expect: 42
+let run = |cb| cb()
+with <- run()
+42

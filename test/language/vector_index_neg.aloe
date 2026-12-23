@@ -1,0 +1,2 @@
+// expect error: index out of bound
+[1, 2, 3][-1]

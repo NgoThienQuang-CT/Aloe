@@ -1,0 +1,36 @@
+BasedOnStyle: Google
+AccessModifierOffset: -1
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveMacros: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+AlignOperands: DontAlign
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortLoopsOnASingleLine: false
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Inline
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortCompoundRequirementOnASingleLine: true
+AlignConsecutiveShortCaseStatements:
+  Enabled: true
+BinPackArguments: false
+BinPackParameters: OnePerLine
+BinPackLongBracedList: true
+BreakAfterAttributes: Never
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+BreakBeforeBraces: Custom
+BraceWrapping:
+  BeforeElse: true
+BreakBeforeTemplateCloser: true
+BreakBeforeBinaryOperators: NonAssignment
+BreakStringLiterals: true
+Cpp11BracedListStyle: Block
+ColumnLimit: 140
+ContinuationIndentWidth: 2
+IndentWidth: 2
+IndentCaseLabels: true
+IndentExternBlock: Indent
+IndentPPDirectives: BeforeHash
+MaxEmptyLinesToKeep: 1
+PointerAlignment: Left
+DerivePointerAlignment: false

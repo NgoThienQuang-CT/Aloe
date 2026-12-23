@@ -1,0 +1,4 @@
+// expect: true
+let v = [10, 20, 30]
+let v2 = @vectorSet(v, 1, 99)
+v == [10, 20, 30] and v2 == [10, 99, 30]

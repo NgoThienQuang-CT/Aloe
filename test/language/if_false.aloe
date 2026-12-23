@@ -1,0 +1,2 @@
+// expect: null
+if false { "never" }

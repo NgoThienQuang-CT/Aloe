@@ -1,0 +1,4 @@
+// expect: fallback
+case {
+  else -> "fallback"
+}

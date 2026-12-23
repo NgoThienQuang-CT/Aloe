@@ -1,0 +1,2 @@
+// expect: a_b_c
+@stringReplace("a-b-c", "-", "_")

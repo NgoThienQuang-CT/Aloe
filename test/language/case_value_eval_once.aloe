@@ -1,0 +1,11 @@
+// expect out: eval
+// expect: b
+let pick = || {
+  @test_print("eval")
+  2
+}
+case pick() {
+  when 1 -> "a"
+  when 2 -> "b"
+  else -> "c"
+}

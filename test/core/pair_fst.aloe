@@ -1,0 +1,2 @@
+// expect: 10
+@pairFst((10, 20))

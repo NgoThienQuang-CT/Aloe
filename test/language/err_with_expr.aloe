@@ -1,0 +1,3 @@
+// expect error: expected expression, got 'with'
+let give = |x, cb| cb(x)
+let a = with x <- give(1)

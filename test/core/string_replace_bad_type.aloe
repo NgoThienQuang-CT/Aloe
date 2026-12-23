@@ -1,0 +1,2 @@
+// expect error: type error
+@stringReplace("abc", 1, "x")

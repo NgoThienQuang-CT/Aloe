@@ -1,0 +1,3 @@
+// expect: true
+let h = #{ 1: "one", 0: "zero" }
+h[1.0] == "one" and h[-0.0] == "zero"

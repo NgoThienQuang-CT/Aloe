@@ -1,0 +1,2 @@
+// expect: fallback
+null orelse "fallback"

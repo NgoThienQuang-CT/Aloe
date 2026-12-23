@@ -1,0 +1,3 @@
+// expect: true
+let h = #{ a: 1, b: 2 }
+@toHash([("a", 1), ("b", 2)]) == h and @toHash(@toVector(h)) == h and @toHash([]) == #{}

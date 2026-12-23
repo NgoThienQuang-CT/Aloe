@@ -1,0 +1,2 @@
+// expect: no
+if false { "yes" } else { "no" }

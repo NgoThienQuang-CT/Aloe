@@ -1,0 +1,5 @@
+// expect: true
+let h = #{ a: 1 }
+let h2 = @hashInsert(h, "b", 2)
+let h3 = @hashInsert(h2, "a", 10)
+h.a == 1 and h.b == null and h2.b == 2 and h3.a == 10 and @length(h3) == 2

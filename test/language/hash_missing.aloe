@@ -1,0 +1,3 @@
+// expect: true
+let h = #{ a: 1 }
+h["missing"] == null and h.missing == null and (h.missing orelse 42) == 42

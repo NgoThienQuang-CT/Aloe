@@ -1,0 +1,2 @@
+// expect error: type error
+@stringSlice("hello", 1, 3.5)

@@ -1,0 +1,2 @@
+// expect: real
+@type(3.5)

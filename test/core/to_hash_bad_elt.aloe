@@ -1,0 +1,2 @@
+// expect error: expected pair in toHash
+@toHash([1, 2])

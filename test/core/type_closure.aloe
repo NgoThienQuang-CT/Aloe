@@ -1,0 +1,2 @@
+// expect: function
+@type(|x| x)

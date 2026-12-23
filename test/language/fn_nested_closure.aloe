@@ -1,0 +1,6 @@
+// expect: 60
+let outer = |a| {
+  let mid = |b| |c| a + b + c
+  mid(20)
+}
+outer(10)(30)

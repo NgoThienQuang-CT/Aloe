@@ -1,0 +1,4 @@
+// expect out: rhs
+// expect: rhs
+let hit = |tag| { @test_print(tag); tag }
+true and hit("rhs")

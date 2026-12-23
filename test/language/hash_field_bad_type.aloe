@@ -1,0 +1,2 @@
+// expect error: cannot access field on value of type
+42.foo

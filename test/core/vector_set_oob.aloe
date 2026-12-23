@@ -1,0 +1,2 @@
+// expect error: index out of bound
+@vectorSet([1, 2], 2, 9)

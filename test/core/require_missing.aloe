@@ -1,0 +1,2 @@
+// expect error: error opening
+@require("/tmp/definitely_missing_core_mod.aloe")

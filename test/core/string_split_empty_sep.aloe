@@ -1,0 +1,2 @@
+// expect: true
+@stringSplit("abc", "") == ["a", "b", "c"] and @stringSplit("", "") == []

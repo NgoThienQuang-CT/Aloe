@@ -1,0 +1,3 @@
+// expect: aloe
+let h = #{ name: "aloe", ver: 1 }
+h.name

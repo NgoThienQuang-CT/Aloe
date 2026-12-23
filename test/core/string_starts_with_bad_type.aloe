@@ -1,0 +1,2 @@
+// expect error: type error
+@stringStartsWith(1, "a")

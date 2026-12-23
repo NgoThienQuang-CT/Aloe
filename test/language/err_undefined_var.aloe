@@ -1,0 +1,2 @@
+// expect error: variable 'missing' is not defined
+missing

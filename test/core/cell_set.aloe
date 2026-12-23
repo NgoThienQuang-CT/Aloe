@@ -1,0 +1,4 @@
+// expect: true
+let c = @cellNew(1)
+let old = @cellSet(c, 99)
+old == 1 and @cellGet(c) == 99

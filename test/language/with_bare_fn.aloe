@@ -1,0 +1,4 @@
+// expect: 9
+let nine = |cb| cb(9)
+with n <- nine
+n

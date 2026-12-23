@@ -1,0 +1,4 @@
+// expect: true
+let v = [1, 2, 3]
+let v2 = @vectorPop(v)
+v == [1, 2, 3] and v2 == [1, 2] and @vectorPop([1]) == []

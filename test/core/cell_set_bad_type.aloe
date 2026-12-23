@@ -1,0 +1,2 @@
+// expect error: type error
+@cellSet(123, 1)

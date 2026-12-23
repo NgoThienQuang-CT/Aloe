@@ -1,0 +1,2 @@
+// expect error: kaboom
+@panic("kaboom")

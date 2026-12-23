@@ -1,0 +1,2 @@
+// expect: integer
+@type(42)

@@ -1,0 +1,2 @@
+// expect error: type error
+@stringTrimStart(1)

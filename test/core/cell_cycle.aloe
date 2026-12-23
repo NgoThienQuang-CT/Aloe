@@ -1,0 +1,4 @@
+// expect: <cell>
+let c = @cellNew(null)
+@cellSet(c, c)
+@toString(c)

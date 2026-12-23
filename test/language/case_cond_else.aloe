@@ -1,0 +1,7 @@
+// expect: high
+let n = 9
+case {
+  when n == 1 -> "low"
+  when n == 2 -> "mid"
+  else -> "high"
+}

@@ -1,0 +1,2 @@
+// expect error: value error
+@toInteger(99999999999999999999.0)

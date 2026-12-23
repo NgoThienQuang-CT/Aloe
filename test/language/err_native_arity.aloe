@@ -1,0 +1,2 @@
+// expect error: arity error: expected 2 arguments, got 1
+@test_add2(1)

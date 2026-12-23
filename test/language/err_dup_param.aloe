@@ -1,0 +1,2 @@
+// expect error: duplicate parameter 'x'
+|x, x| x

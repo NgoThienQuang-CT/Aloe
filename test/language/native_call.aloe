@@ -1,0 +1,2 @@
+// expect: 42
+@test_add2(19, 23)

@@ -1,0 +1,3 @@
+// expect: low
+let n = 1
+if n == 1 { "low" } else if n == 2 { "mid" } else { "high" }

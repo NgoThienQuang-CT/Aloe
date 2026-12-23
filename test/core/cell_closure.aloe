@@ -1,0 +1,11 @@
+// expect: 2
+let make = || {
+  let count = @cellNew(0)
+  || {
+    @cellSet(count, @cellGet(count) + 1)
+    @cellGet(count)
+  }
+}
+let inc = make()
+inc()
+inc()

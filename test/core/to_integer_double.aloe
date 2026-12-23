@@ -1,0 +1,2 @@
+// expect: 7
+@toInteger(7.9)

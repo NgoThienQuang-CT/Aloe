@@ -1,0 +1,2 @@
+// expect error: cannot convert
+@toVector(42)

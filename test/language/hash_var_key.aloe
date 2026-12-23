@@ -1,0 +1,4 @@
+// expect: 99
+let k = "dyn"
+let h = #{ (k): 99 }
+h.dyn

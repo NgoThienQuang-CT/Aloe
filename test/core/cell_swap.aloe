@@ -1,0 +1,5 @@
+// expect: true
+let a = @cellNew(10)
+let b = @cellNew(20)
+@cellSwap(a, b)
+@cellGet(a) == 20 and @cellGet(b) == 10

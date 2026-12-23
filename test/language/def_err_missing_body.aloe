@@ -1,0 +1,2 @@
+// expect error: expected '->' or '{'
+def bad(x) x + 1

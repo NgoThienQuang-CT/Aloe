@@ -1,0 +1,2 @@
+// expect error: expected field name after '.'
+1..2

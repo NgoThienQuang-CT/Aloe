@@ -1,0 +1,2 @@
+// expect: true
+@stringJoin(["a", "b", "c"], ", ") == "a, b, c" and @stringJoin([], ", ") == "" and @stringJoin(["a", "b"], "") == "ab"
