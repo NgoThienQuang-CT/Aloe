@@ -1,2 +1,0 @@
-// expect: 20
-@pairSnd((10, 20))

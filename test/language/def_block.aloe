@@ -1,6 +1,0 @@
-// expect: 12
-def double_inc(x) {
-  let y = x * 2
-  y + 2
-}
-double_inc(5)

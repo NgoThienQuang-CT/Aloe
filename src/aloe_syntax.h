@@ -12,7 +12,7 @@ namespace aloe::internal {
   X(Orelse, "orelse", Orelse) \
   X(Or,     "or",     Or)     \
   X(And,    "and", And)     \
-  X(Eql,    "=",   Deq)     \
+  X(Eql,    "==",  Deq)     \
   X(Neq,    "!=",  Neq)     \
   X(Lss,    "<",   Lss)     \
   X(Gtr,    ">",   Gtr)     \
@@ -76,6 +76,10 @@ struct Expr {
   struct String {};
   struct Symbol {};
   struct Extern {};
+
+  struct Refcell {
+    ExprIdx expr;
+  };
 
   struct Infix {
     InfixOp op;
@@ -144,6 +148,7 @@ struct Expr {
     String,
     Symbol,
     Extern,
+    Refcell,
     Infix,
     Prefix,
     Cond,
@@ -172,7 +177,17 @@ struct Stmt {
     ExprIdx expr;
   };
 
-  using Type = std::variant<Expr, Define>;
+  struct DefineDestruct {
+    ExprExt name_list;
+    ExprIdx expr;
+  };
+
+  struct Assign {
+    ExprIdx target;
+    ExprIdx expr;
+  };
+
+  using Type = std::variant<Expr, Define, DefineDestruct, Assign>;
 
   Type type;
   Span span;

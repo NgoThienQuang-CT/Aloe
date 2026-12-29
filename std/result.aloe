@@ -1,0 +1,83 @@
+let ok  = |val| (:ok, val)
+let err = |err| (:err, err)
+
+def isOk(res) -> res.fst == :ok
+def isErr(res) -> res.fst == :err
+
+def unwrap!(res) {
+  let (tag, val) = res
+  if tag == :ok { val } else { @panic("result error: called unwrap on err") }
+}
+
+def unwrap(res, default) {
+  let (tag, val) = res
+  if tag == :ok { val } else { default }
+}
+
+def lazyUnwrap(res, fn) {
+  let (tag, val) = res
+  if tag == :ok { val } else { fn() }
+}
+
+def unwrapErr!(res) {
+  let (tag, err) = res
+  if tag == :err { err } else { @panic("result error: called unwrapErr on ok") }
+}
+
+def unwrapErr(res, default) {
+  let (tag, err) = res
+  if tag == :err { err } else { default }
+}
+
+def map(res, fn) {
+  let (tag, val) = res
+  if tag == :ok { (:ok, fn(val)) } else { res }
+}
+
+def mapErr(res, fn) {
+  let (tag, err) = res
+  if tag == :err { (:err, fn(err)) } else { res }
+}
+
+def andThen(res, fn) {
+  let (tag, val) = res
+  if tag == :ok { fn(val) } else { res }
+}
+
+def orElse(res, default) {
+  if res.fst == :err { default } else { res }
+}
+
+def lazyOrElse(res, fn) {
+  let (tag, err) = res
+  if tag == :err { fn(err) } else { res }
+}
+
+def fromOption(opt, err) {
+  let (tag, val) = opt
+  if tag == :some { (:ok, val) } else { (:err, err) }
+}
+
+def toOption(res) {
+  let (tag, val) = res
+  if tag == :ok { (:some, val) } else { (:none, null) }
+}
+
+#{
+  ok:         ok,
+  err:        err,
+  isOk:       isOk,
+  isErr:      isErr,
+  unwrap!:    unwrap!,
+  unwrap:     unwrap,
+  lazyUnwrap: lazyUnwrap,
+  unwrapErr!: unwrapErr!,
+  unwrapErr:  unwrapErr,
+  map:        map,
+  mapErr:     mapErr,
+  andThen:    andThen,
+  orElse:     orElse,
+  lazyOrElse: lazyOrElse,
+  fromOption: fromOption,
+  toOption:   toOption,
+}

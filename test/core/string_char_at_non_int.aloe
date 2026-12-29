@@ -1,2 +1,0 @@
-// expect error: type error
-@stringCharAt("aloe", 1.5)

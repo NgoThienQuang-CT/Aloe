@@ -1,3 +1,0 @@
-// expect error: arity error: expected 2 arguments, got 1
-let pair = |a, b| a + b
-pair(1)

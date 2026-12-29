@@ -1,3 +1,0 @@
-// expect: one
-let h = #{ m: #{ 1: "one" } }
-h.m[1]

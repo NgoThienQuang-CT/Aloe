@@ -1,2 +1,0 @@
-// expect error: operator '-' is not supported for type string
--"abc"

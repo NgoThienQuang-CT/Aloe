@@ -1,3 +1,0 @@
-// expect: 2
-let p = (1, 2, 3)
-@pairFst(@pairSnd(p))

@@ -1,3 +1,0 @@
-// expect error: expected at least one statement after 'with'
-let give = |x, cb| cb(x)
-with x <- give(1)

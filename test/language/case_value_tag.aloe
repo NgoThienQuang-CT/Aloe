@@ -1,6 +1,0 @@
-// expect: ok
-case :ok {
-  when :ok -> "ok"
-  when :err -> "err"
-  else -> "unknown"
-}

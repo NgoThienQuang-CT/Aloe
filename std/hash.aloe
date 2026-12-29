@@ -1,0 +1,98 @@
+def length(hash) -> @length(hash)
+
+def isEmpty(hash) -> hash == #{}
+
+def get(hash, key) -> @hashLookup(hash, key) orelse (:none, null)
+
+def get!(hash, key) ->
+  if @hashMember(hash, key) {
+    hash[key]
+  } else {
+    @panic("key error: key '" ++ @toString(key) ++ "' not found")
+  }
+
+def has(hash, key) -> @hashMember(hash, key)
+
+def set(hash, key, val) -> @hashInsert(hash, key, val)
+
+def remove(hash, key) -> @hashRemove(hash, key)
+
+def remove!(hash, key) ->
+  if @hashMember(hash, key) {
+    @hashRemove(hash, key)
+  } else {
+    @panic("key error: key '" ++ @toString(key) ++ "' not found")
+  }
+
+def update(hash, key, fn) -> @hashInsert(hash, key, fn(hash[key]))
+
+def update!(hash, key, fn) ->
+  if @hashMember(hash, key) {
+    @hashInsert(hash, key, fn(hash[key]))
+  } else {
+    @panic("key error: key '" ++ @toString(key) ++ "' not found")
+  }
+
+def keys(hash) -> @hashKeys(hash)
+
+def entries(hash) -> @toVector(hash)
+
+def fold(hash, init, fn) {
+  let pairs = @toVector(hash)
+  let len   = @length(pairs)
+  def iter(i, acc) ->
+    if i >= len {
+      acc
+    } else {
+      let pair = pairs[i]
+      iter(i + 1, fn(acc, @pairFst(pair), @pairSnd(pair)))
+    }
+  iter(0, init)
+}
+
+def values(hash) {
+  with acc, _, v <- fold(hash, [])
+  acc |> @vectorPush(v)
+}
+
+def merge(fst, snd) {
+  with acc, k, v <- fold(snd, fst)
+  @hashInsert(acc, k, v)
+}
+
+def map(hash, fn) {
+  with acc, k, v <- fold(hash, #{})
+  @hashInsert(acc, k, fn(k, v))
+}
+
+def filter(hash, pred) {
+  with acc, k, v <- fold(hash, #{})
+  if pred(k, v) { @hashInsert(acc, k, v) } else { acc }
+}
+
+def each(hash, fn) {
+  with _, k, v <- fold(hash, null)
+  fn(k, v)
+  null
+}
+
+#{
+  length:  length,
+  isEmpty: isEmpty,
+  get:     get,
+  get!:    get!,
+  has:     has,
+  set:     set,
+  remove:  remove,
+  remove!: remove!,
+  update:  update,
+  update!: update!,
+  keys:    keys,
+  entries: entries,
+  values:  values,
+  fold:    fold,
+  merge:   merge,
+  map:     map,
+  filter:  filter,
+  each:    each,
+}

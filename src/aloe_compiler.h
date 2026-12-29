@@ -8,6 +8,7 @@ namespace aloe::internal {
 
 struct Vm;
 
-[[nodiscard]] auto compile(Vm* vm, Source source) -> RuntimeResult<Crate>;
+[[nodiscard]] auto report(const Source& source, Str message, Span span, bool enable_color = true) -> String;
+[[nodiscard]] auto compile(Vm* vm, Source& source) -> CompileResult<Crate>;
 
 }  // namespace aloe::internal

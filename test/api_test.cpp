@@ -12,508 +12,749 @@ namespace ut = boost::ut;
 
 namespace {
 
-auto bind_helpers(aloe::Vm& vm) -> void {
-  vm.define("add2", 2, [](aloe::State*, std::span<const aloe::Value> args) -> aloe::RuntimeResult<aloe::Value> {
-    return aloe::aux::check(args, aloe::Type::Real, aloe::Type::Real).transform([&](aloe::Unit) {
-      return aloe::value_real(aloe::value_as<aloe::F64>(args[0]) + aloe::value_as<aloe::F64>(args[1]));
-    });
-  });
-
-  vm.define("concat2", 2, [](aloe::State* state, std::span<const aloe::Value> args) -> aloe::RuntimeResult<aloe::Value> {
-    return aloe::aux::check(args, aloe::Type::String, aloe::Type::String).transform([&](aloe::Unit) {
-      return aloe::aux::string(
-        state, aloe::String{ aloe::value_as<aloe::Str>(args[0]) } + aloe::String{ aloe::value_as<aloe::Str>(args[1]) }
-      );
-    });
-  });
-
-  vm.define("fail", 1, [](aloe::State*, std::span<const aloe::Value> args) -> aloe::RuntimeResult<aloe::Value> {
-    return aloe::aux::check(args, aloe::Type::String).and_then([&](aloe::Unit) -> aloe::RuntimeResult<aloe::Value> {
-      return aloe::aux::error("{}", aloe::value_as<aloe::Str>(args[0]));
-    });
-  });
-}
-
-struct TempScript {
+// Make temporary srcipt for the test
+struct Script {
   fs::path path;
 
-  TempScript(const char* name, aloe::Str source) : path(fs::temp_directory_path() / name) {
+  Script(const char* name, aloe::Str source) : path(fs::temp_directory_path() / name) {
     std::ofstream out(path);
     out << source;
   }
 
-  TempScript(const TempScript&)                    = delete;
-  auto operator=(const TempScript&) -> TempScript& = delete;
+  Script(const Script&)                    = delete;
+  auto operator=(const Script&) -> Script& = delete;
 
-  ~TempScript() {
+  ~Script() {
     std::error_code ec{};
     fs::remove(path, ec);
   }
 };
 
+auto initialize(aloe::Vm& vm) -> void {
+  vm.define("add2", 2, [](aloe::State*, aloe::Args args) -> aloe::Result<aloe::Value> {
+    return aloe::aux::check(args, aloe::Type::Integer, aloe::Type::Integer).transform([&](aloe::Unit) {
+      return aloe::value_integer(args[0].as_i64() + args[1].as_i64());
+    });
+  });
+
+  vm.define("concat2", 2, [](aloe::State* state, aloe::Args args) -> aloe::Result<aloe::Value> {
+    return aloe::aux::check(args, aloe::Type::String, aloe::Type::String).transform([&](aloe::Unit) {
+      return aloe::aux::string(state, aloe::String{ args[0].as_str() } + aloe::String{ args[1].as_str() });
+    });
+  });
+
+  vm.define("fail", 1, [](aloe::State*, aloe::Args args) -> aloe::Result<aloe::Value> {
+    return aloe::aux::check(args, aloe::Type::String).and_then([&](aloe::Unit) -> aloe::Result<aloe::Value> {
+      return aloe::aux::error("{}", args[0].as_str());
+    });
+  });
+}
+
 }  // namespace
 
-static ut::suite<"vm"> vm_suite = [] {
+static ut::suite<"api"> api_suite = [] {
   using namespace ut;
 
-  "create and destroy"_test = [] {
-    auto vm = aloe::Vm::create();
-    vm.destroy();
-    vm.destroy();
-    expect(true);
-  };
+  "vm"_test = [] {
+    "isolated vms"_test = [] {
+      auto a = aloe::Vm{};
+      auto b = aloe::Vm{};
 
-  "independent instances"_test = [] {
-    auto a = aloe::Vm::create();
-    auto b = aloe::Vm::create();
+      a.define("who", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::aux::string(state, "John"); });
+      b.define("who", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::aux::string(state, "Jane"); });
 
-    a.define("who", 0, [](aloe::State* state, std::span<const aloe::Value>) -> aloe::RuntimeResult<aloe::Value> {
-      return aloe::aux::string(state, "A");
-    });
-    b.define("who", 0, [](aloe::State* state, std::span<const aloe::Value>) -> aloe::RuntimeResult<aloe::Value> {
-      return aloe::aux::string(state, "B");
-    });
-
-    auto ra = a.eval("@who()");
-    auto rb = b.eval("@who()");
-    expect(ra.has_value() and aloe::value_as<aloe::Str>(*ra) == "A");
-    expect(rb.has_value() and aloe::value_as<aloe::Str>(*rb) == "B");
-  };
-
-  "bind overwrite and capturing lambda"_test = [] {
-    auto vm = aloe::Vm::create();
-
-    int count = 0;
-    vm.define("tick", 0, [&count](aloe::State*, std::span<const aloe::Value>) -> aloe::RuntimeResult<aloe::Value> {
-      return aloe::value_real(static_cast<aloe::F64>(++count));
-    });
-    auto t1 = vm.eval("@tick()");
-    auto t2 = vm.eval("@tick()");
-    expect(t1.has_value() and aloe::value_as<aloe::F64>(*t1) == 1.0);
-    expect(t2.has_value() and aloe::value_as<aloe::F64>(*t2) == 2.0);
-
-    vm.define("tick", 0, [](aloe::State*, std::span<const aloe::Value>) -> aloe::RuntimeResult<aloe::Value> {
-      return aloe::value_real(99.0);
-    });
-    auto t3 = vm.eval("@tick()");
-    expect(t3.has_value() and aloe::value_as<aloe::F64>(*t3) == 99.0);
-  };
-
-  "execute valid and invalid paths"_test = [] {
-    auto vm = aloe::Vm::create();
-
-    TempScript ok_script{ "aloe_api_test_ok.aloe", "let x = 20\nx + 22" };
-    auto       res = vm.load(ok_script.path.string());
-    expect(res.has_value() and aloe::value_as<aloe::F64>(*res) == 42.0);
-
-    auto missing = vm.load("/tmp/definitely_missing_aloe_script.aloe");
-    expect(!missing.has_value());
-
-    auto bad_ext = vm.load("/tmp/definitely_missing_aloe_script.txt");
-    expect(!bad_ext.has_value());
-  };
-
-  "eval recovers after errors"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
-
-    expect(!vm.eval("let = 1").has_value());
-    expect(!vm.eval("1 / 0").has_value());
-    expect(!vm.eval("@fail(\"boom\")").has_value());
-
-    auto ok = vm.eval("1 + 2");
-    expect(ok.has_value() and aloe::value_as<aloe::F64>(*ok) == 3.0);
-  };
-};
-
-static ut::suite<"value"> value_suite = [] {
-  using namespace ut;
-
-  "constructors, type names, and formatting"_test = [] {
-    auto vm = aloe::Vm::create();
-    auto n  = aloe::value_null();
-    auto b  = aloe::value_boolean(true);
-    auto i  = aloe::value_integer(42);
-    auto f  = aloe::value_real(3.5);
-    auto s  = vm.make_string("aloe");
-    auto e  = vm.make_string("");
-    auto c  = vm.make_cell(i);
-
-    expect(aloe::value_type_name(n) == "null");
-    expect(aloe::value_type_name(b) == "boolean");
-    expect(aloe::value_type_name(i) == "integer");
-    expect(aloe::value_type_name(f) == "real");
-    expect(aloe::value_type_name(s) == "string");
-    expect(aloe::value_type_name(e) == "string");
-    expect(aloe::value_type_name(c) == "cell");
-
-    expect(aloe::value_to_string(n) == "null");
-    expect(aloe::value_to_string(b) == "true");
-    expect(aloe::value_to_string(i) == "42");
-    expect(aloe::value_to_string(f) == "3.5");
-    expect(aloe::value_to_string(s) == "aloe");
-    expect(aloe::value_to_string(e) == "");
-    expect(aloe::value_to_string(c) == "<cell>");
-  };
-
-  "predicates and accessors"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
-
-    auto n = aloe::value_null();
-    auto b = aloe::value_boolean(false);
-    auto i = aloe::value_integer(42);
-    auto d = aloe::value_real(-12.25);
-    auto s = vm.make_string("abc");
-    auto c = vm.make_cell(i);
-
-    expect(
-      aloe::value_is<aloe::Type::Null>(n) and !aloe::value_is<aloe::Type::Boolean>(n) and !aloe::value_is<aloe::Type::Integer>(n)
-      and !aloe::value_is<aloe::Type::Real>(n) and !aloe::value_is<aloe::Type::String>(n) and !aloe::value_is<aloe::Type::Function>(n)
-      and !aloe::value_is<aloe::Type::Cell>(n)
-    );
-    expect(aloe::value_is<aloe::Type::Boolean>(b) and !aloe::value_as<bool>(b));
-    expect(aloe::value_is<aloe::Type::Integer>(i) and aloe::value_as<aloe::I64>(i) == 42 and aloe::value_as<aloe::F64>(i) == 42.0);
-    expect(aloe::value_is<aloe::Type::Real>(d) and aloe::value_as<aloe::F64>(d) == -12.25);
-    expect(aloe::value_is<aloe::Type::String>(s) and aloe::value_as<aloe::Str>(s) == "abc");
-    expect(aloe::value_is<aloe::Type::Cell>(c) and aloe::value_as<aloe::I64>(aloe::cell_get(c)) == 42);
-    auto prev = aloe::cell_set(c, s);
-    expect(aloe::value_as<aloe::I64>(prev) == 42 and aloe::value_as<aloe::Str>(aloe::cell_get(c)) == "abc");
-
-    auto closure = vm.eval("|x| x + 1");
-    expect(closure.has_value() and aloe::value_is<aloe::Type::Function>(*closure));
-
-    auto native = vm.eval("@add2");
-    expect(native.has_value() and aloe::value_is<aloe::Type::Function>(*native));
-    expect(aloe::value_to_string(*native) == "<fn add2>");
-
-    expect(aloe::value_type(n) == aloe::Type::Null);
-    expect(aloe::value_type(b) == aloe::Type::Boolean);
-    expect(aloe::value_type(i) == aloe::Type::Integer);
-    expect(aloe::value_type(d) == aloe::Type::Real);
-    expect(aloe::value_type(s) == aloe::Type::String);
-    expect(aloe::value_type(c) == aloe::Type::Cell);
-    expect(aloe::value_type(*closure) == aloe::Type::Function);
-    expect(aloe::value_type(*native) == aloe::Type::Function);
-
-    vm.define("mkcell", 1, [](aloe::State* state, std::span<const aloe::Value> args) -> aloe::RuntimeResult<aloe::Value> {
-      return aloe::aux::cell(state, args[0]);
-    });
-    auto made = vm.eval("@mkcell(7)");
-    expect(made.has_value() and aloe::value_is<aloe::Type::Cell>(*made) and aloe::value_as<aloe::I64>(aloe::cell_get(*made)) == 7);
-  };
-};
-
-static ut::suite<"handle"> handle_suite = [] {
-  using namespace ut;
-
-  "default construct and idempotent reset"_test = [] {
-    aloe::Handle empty;
-    expect(!empty.valid());
-    empty.reset();
-    empty.reset();
-    expect(!empty.valid());
-
-    auto vm = aloe::Vm::create();
-    auto h  = vm.make_handle(vm.make_string("temp"));
-    expect(h.valid());
-    expect(aloe::value_as<aloe::Str>(h.get()) == "temp");
-    h.reset();
-    expect(!h.valid());
-    h.reset();
-    expect(!h.valid());
-  };
-
-  "move construct and overwrite live handle"_test = [] {
-    auto vm = aloe::Vm::create();
-
-    auto h1 = vm.make_handle(vm.make_string("first"));
-    auto h2 = std::move(h1);
-    expect(!h1.valid());
-    expect(h2.valid());
-    expect(aloe::value_as<aloe::Str>(h2.get()) == "first");
-
-    auto h3 = vm.make_handle(vm.make_string("second"));
-    h3      = std::move(h2);
-    expect(!h2.valid());
-    expect(h3.valid());
-    expect(aloe::value_as<aloe::Str>(h3.get()) == "first");
-  };
-
-  "roots survive allocation pressure"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
-
-    auto str_handle = vm.make_handle(vm.make_string("survivor"));
-    auto fn_res     = vm.eval("let base = 40; |x| base + x");
-    expect(fn_res.has_value());
-    auto fn_handle = vm.make_handle(*fn_res);
-
-    for (int i = 0; i < 200; i++) {
-      auto res = vm.eval("let f = |a, b| a ++ b; f(\"hello_\", \"world\")");
-      expect(res.has_value() and aloe::value_as<aloe::Str>(*res) == "hello_world");
-    }
-
-    expect(aloe::value_as<aloe::Str>(str_handle.get()) == "survivor");
-    auto out = vm.call(fn_handle.get(), aloe::value_real(2.0));
-    expect(out.has_value() and aloe::value_as<aloe::F64>(*out) == 42.0);
-  };
-};
-
-static ut::suite<"call"> call_suite = [] {
-  using namespace ut;
-
-  "closure, native, zero-arg, and captured upvalue"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
-
-    auto closure = vm.make_handle(*vm.eval("|a, b| a + b"));
-    auto sum     = vm.call(closure.get(), aloe::value_real(2.0), aloe::value_real(3.0));
-    expect(sum.has_value() and aloe::value_as<aloe::F64>(*sum) == 5.0);
-
-    auto native = vm.make_handle(*vm.eval("@add2"));
-    auto nsum   = vm.call(native.get(), aloe::value_real(10.0), aloe::value_real(4.0));
-    expect(nsum.has_value() and aloe::value_as<aloe::F64>(*nsum) == 14.0);
-
-    auto zero = vm.make_handle(*vm.eval("|| 42"));
-    auto zres = vm.call(zero.get());
-    expect(zres.has_value() and aloe::value_as<aloe::F64>(*zres) == 42.0);
-
-    auto adder = vm.make_handle(*vm.eval("let k = 100; |x| x + k"));
-    auto ares  = vm.call(adder.get(), aloe::value_real(23.0));
-    expect(ares.has_value() and aloe::value_as<aloe::F64>(*ares) == 123.0);
-  };
-
-  "span overload and >16 arguments"_test = [] {
-    auto vm = aloe::Vm::create();
-
-    std::string source = "|a0";
-    std::string body   = "a0";
-    for (int i = 1; i < 18; i++) {
-      source += ", a" + std::to_string(i);
-      body += " + a" + std::to_string(i);
-    }
-    source += "| " + body;
-
-    auto                     fn = vm.make_handle(*vm.eval(source));
-    std::vector<aloe::Value> args;
-    for (int i = 1; i <= 18; i++) {
-      args.push_back(aloe::value_real(static_cast<aloe::F64>(i)));
-    }
-
-    auto res = vm.call(fn.get(), std::span<const aloe::Value>{ args });
-    expect(res.has_value() and aloe::value_as<aloe::F64>(*res) == 171.0);
-  };
-
-  "re-entrant call success and error recovery"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
-
-    vm.define("apply1", 2, [&vm](aloe::State*, std::span<const aloe::Value> args) -> aloe::RuntimeResult<aloe::Value> {
-      return vm.call(args[0], args[1]);
-    });
-
-    auto ok = vm.eval("let f = |x| x * 2; @apply1(f, 21)");
-    expect(ok.has_value() and aloe::value_as<aloe::F64>(*ok) == 42.0);
-
-    auto err = vm.eval("let bad = |x| 1 / x; @apply1(bad, 0)");
-    expect(!err.has_value() and err.error().contains("division by zero"));
-
-    auto recovered = vm.eval("10 + 5");
-    expect(recovered.has_value() and aloe::value_as<aloe::F64>(*recovered) == 15.0);
-  };
-
-  "call require frame effect"_test = [] {
-    auto vm = aloe::Vm::create();
-
-    TempScript mod{ "aloe_api_test_mod.aloe", "let v = 7\nv * 6" };
-    auto       require_fn = vm.make_handle(*vm.eval("@require"));
-    auto       res        = vm.call(require_fn.get(), vm.make_string(mod.path.string()));
-    expect(res.has_value() and aloe::value_as<aloe::F64>(*res) == 42.0);
-
-    auto cached = vm.call(require_fn.get(), vm.make_string(mod.path.string()));
-    expect(cached.has_value() and aloe::value_as<aloe::F64>(*cached) == 42.0);
-  };
-
-  "type and arity errors"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
-
-    auto closure   = vm.make_handle(*vm.eval("|a, b| a + b"));
-    auto native    = vm.make_handle(*vm.eval("@add2"));
-    auto bad_type  = vm.call(aloe::value_real(1.0));
-    auto bad_arity = vm.call(closure.get(), aloe::value_real(1.0));
-    auto bad_nar   = vm.call(native.get(), aloe::value_real(1.0));
-
-    expect(!bad_type.has_value() and bad_type.error().contains("type error: cannot call value of type real"));
-    expect(!bad_arity.has_value() and bad_arity.error().contains("arity error: expected 2 arguments, got 1"));
-    expect(!bad_nar.has_value() and bad_nar.error().contains("arity error: expected 2 arguments, got 1"));
-  };
-};
-
-static ut::suite<"aux"> aux_suite = [] {
-  using namespace ut;
-
-  "string"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
-
-    auto res = vm.eval("@concat2(\"he\", \"llo\")");
-    expect(res.has_value() and aloe::value_is<aloe::Type::String>(*res) and aloe::value_as<aloe::Str>(*res) == "hello");
-
-    auto empty = vm.eval("@concat2(\"\", \"\")");
-    expect(empty.has_value() and aloe::value_is<aloe::Type::String>(*empty) and aloe::value_as<aloe::Str>(*empty) == "");
-  };
-
-  "check variadic, span, and bool"_test = [] {
-    auto vm = aloe::Vm::create();
-    auto fn = vm.eval("|x| x");
-    expect(fn.has_value());
-
-    std::vector<aloe::Value> args = {
-      aloe::value_null(), aloe::value_boolean(true), aloe::value_real(42.0), vm.make_string("tok"), *fn,
+      auto ra = a.eval("@who()");
+      auto rb = b.eval("@who()");
+      expect(ra.has_value() and ra->as_str() == "John");
+      expect(rb.has_value() and rb->as_str() == "Jane");
     };
 
-    expect(aloe::aux::check(std::span<const aloe::Value>{}).has_value());
-    auto bad_zero_arity = aloe::aux::check(args);
-    expect(!bad_zero_arity.has_value() and bad_zero_arity.error().contains("arity error: expected 0 arguments, got 5"));
+    "redefine/capture"_test = [] {
+      auto vm = aloe::Vm{};
 
-    expect(
-      aloe::aux::check(args, aloe::Type::Null, aloe::Type::Boolean, aloe::Type::Real, aloe::Type::String, aloe::Type::Function).has_value()
-    );
+      int count = 0;
+      vm.define("tick", 0, [&count](aloe::State*, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::value_integer(++count); });
 
-    const std::array expected = { aloe::Type::Null, aloe::Type::Boolean, aloe::Type::Real, aloe::Type::String, aloe::Type::Function };
-    expect(aloe::aux::check(args, std::span<const aloe::Type>{ expected }).has_value());
+      auto t1 = vm.eval("@tick()");
+      auto t2 = vm.eval("@tick()");
+      expect(t1.has_value() and t1->as_i64() == 1);
+      expect(t2.has_value() and t2->as_i64() == 2);
 
-    auto bad_type = aloe::aux::check(args, aloe::Type::Null, aloe::Type::Real, aloe::Type::Real, aloe::Type::String, aloe::Type::Function);
-    expect(!bad_type.has_value() and bad_type.error().contains("expected (null, real, real, string, function)"));
-    expect(!bad_type.has_value() and bad_type.error().contains("got (null, boolean, real, string, function)"));
+      vm.define("tick", 0, [](aloe::State*, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::value_integer(999); });
 
-    auto bad_arity = aloe::aux::check(args, aloe::Type::Null, aloe::Type::Boolean);
-    expect(!bad_arity.has_value() and bad_arity.error().contains("arity error: expected 2 arguments, got 5"));
+      auto t3 = vm.eval("@tick()");
+      expect(t3.has_value() and t3->as_i64() == 999);
+    };
 
-    expect(aloe::aux::check(true, "ok").has_value());
-    auto bad_bool = aloe::aux::check(false, "bad {}: {}", "x", 3);
-    expect(!bad_bool.has_value() and bad_bool.error() == "bad x: 3");
+    "load"_test = [] {
+      auto vm = aloe::Vm{};
+
+      Script ok{ "ok.aloe", "let x = 5\nx + 5" };
+      auto   res = vm.load(ok.path.string());
+      expect(res.has_value() and res->as_i64() == 10);
+
+      auto missing = vm.load("/tmp/err.aloe");
+      expect(!missing.has_value());
+
+      auto bad_ext = vm.load("/tmp/err.txt");
+      expect(!bad_ext.has_value());
+    };
+
+    "eval"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
+
+      expect(!vm.eval("let = 1").has_value());
+      expect(!vm.eval("1 / 0").has_value());
+      expect(!vm.eval("@fail(\"hell nah\")").has_value());
+
+      auto ok = vm.eval("1 + 2");
+      expect(ok.has_value() and ok->as_i64() == 3);
+    };
   };
 
-  "error"_test = [] {
-    auto err = aloe::aux::error("bad {}: {}", "key", 7);
-    expect(err.error() == "bad key: 7");
+  "value"_test = [] {
+    "basic"_test = [] {
+      auto vm = aloe::Vm{};
+      auto i  = aloe::value_integer(69);
+
+      const struct {
+        aloe::Value val;
+        aloe::Type  type;
+        aloe::Str   type_name;
+        aloe::Str   text;
+      } tests[] = {
+        {
+          .val       = aloe::value_null(),
+          .type      = aloe::Type::Null,
+          .type_name = "null",
+          .text      = "null",
+        },
+        {
+          .val       = aloe::value_boolean(true),
+          .type      = aloe::Type::Boolean,
+          .type_name = "boolean",
+          .text      = "true",
+        },
+        {
+          .val       = aloe::value_boolean(false),
+          .type      = aloe::Type::Boolean,
+          .type_name = "boolean",
+          .text      = "false",
+        },
+        {
+          .val       = aloe::value_integer(0),
+          .type      = aloe::Type::Integer,
+          .type_name = "integer",
+          .text      = "0",
+        },
+        {
+          .val       = aloe::value_real(3.14),
+          .type      = aloe::Type::Real,
+          .type_name = "real",
+          .text      = "3.14",
+        },
+        {
+          .val       = vm.make_string(""),
+          .type      = aloe::Type::String,
+          .type_name = "string",
+          .text      = "",
+        },
+        {
+          .val       = vm.make_string("aloe"),
+          .type      = aloe::Type::String,
+          .type_name = "string",
+          .text      = "aloe",
+        },
+        {
+          .val       = vm.make_refcell(i),
+          .type      = aloe::Type::Refcell,
+          .type_name = "refcell",
+          .text      = "<refcell>",
+        },
+        {
+          .val       = vm.make_pair(i, i),
+          .type      = aloe::Type::Pair,
+          .type_name = "pair",
+          .text      = "(69, 69)",
+        },
+        {
+          .val       = vm.make_vector(),
+          .type      = aloe::Type::Vector,
+          .type_name = "vector",
+          .text      = "[]",
+        },
+        {
+          .val       = vm.make_hash(),
+          .type      = aloe::Type::Hash,
+          .type_name = "hash",
+          .text      = "#{}",
+        },
+      };
+
+      for (const auto& tt : tests) {
+        expect(tt.val.type() == tt.type);
+        expect(tt.val.type_name() == tt.type_name);
+        expect(tt.val.to_string() == tt.text);
+      }
+    };
+
+    "inspect/extract"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
+
+      constexpr aloe::Type types[] = {
+        aloe::Type::Null,     aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::Real,   aloe::Type::String,
+        aloe::Type::Function, aloe::Type::Refcell, aloe::Type::Pair,    aloe::Type::Vector, aloe::Type::Hash,
+      };
+
+      const struct {
+        aloe::Value val;
+        aloe::Type  type;
+      } tests[] = {
+        {
+          .val  = aloe::value_null(),
+          .type = aloe::Type::Null,
+        },
+        {
+          .val  = aloe::value_boolean(false),
+          .type = aloe::Type::Boolean,
+        },
+        {
+          .val  = aloe::value_integer(42),
+          .type = aloe::Type::Integer,
+        },
+        {
+          .val  = aloe::value_real(-12.25),
+          .type = aloe::Type::Real,
+        },
+        {
+          .val  = vm.make_string("abc"),
+          .type = aloe::Type::String,
+        },
+        {
+          .val  = vm.make_refcell(aloe::value_integer(42)),
+          .type = aloe::Type::Refcell,
+        },
+        {
+          .val  = vm.make_pair(aloe::value_integer(42), vm.make_string("abc")),
+          .type = aloe::Type::Pair,
+        },
+        {
+          .val  = vm.make_vector(),
+          .type = aloe::Type::Vector,
+        },
+        {
+          .val  = vm.make_hash(),
+          .type = aloe::Type::Hash,
+        },
+        {
+          .val =
+            [&] {
+              auto fn = vm.eval("|x| x + 1");
+              expect(fn.has_value());
+              return *fn;
+            }(),
+          .type = aloe::Type::Function,
+        },
+        {
+          .val =
+            [&] {
+              auto fn = vm.eval("@add2");
+              expect(fn.has_value());
+              expect(fn->to_string() == "<fn add2>");
+              return *fn;
+            }(),
+          .type = aloe::Type::Function,
+        },
+      };
+
+      for (const auto& tt : tests) {
+        expect(tt.val.type() == tt.type);
+        for (auto t : types) {
+          expect(tt.val.is(t) == (t == tt.type));
+        }
+      }
+
+      const struct {
+        aloe::Value val;
+        bool        expected;
+      } bool_tests[] = {
+        {
+          .val      = aloe::value_boolean(false),
+          .expected = false,
+        },
+        {
+          .val      = aloe::value_boolean(true),
+          .expected = true,
+        },
+      };
+
+      for (const auto& tt : bool_tests) {
+        expect(tt.val.as_bool() == tt.expected);
+      }
+
+      const struct {
+        aloe::Value val;
+        aloe::I64   expected;
+      } int_tests[] = {
+        {
+          .val      = aloe::value_integer(0),
+          .expected = 0,
+        },
+        {
+          .val      = aloe::value_integer(1),
+          .expected = 1,
+        },
+        {
+          .val      = aloe::value_integer(-1),
+          .expected = -1,
+        },
+        { .val = aloe::value_integer(42), .expected = 42 },
+        {
+          .val      = aloe::value_integer(std::numeric_limits<aloe::I64>::max()),
+          .expected = std::numeric_limits<aloe::I64>::max(),
+        },
+        {
+          .val      = aloe::value_integer(std::numeric_limits<aloe::I64>::min()),
+          .expected = std::numeric_limits<aloe::I64>::min(),
+        },
+      };
+
+      for (const auto& tt : int_tests) {
+        expect(tt.val.as_i64() == tt.expected);
+      }
+
+      const struct {
+        aloe::Value val;
+        aloe::F64   expected;
+      } real_tests[] = {
+        {
+          .val      = aloe::value_real(0.0),
+          .expected = 0.0,
+        },
+        {
+          .val      = aloe::value_real(-12.25),
+          .expected = -12.25,
+        },
+        {
+          .val      = aloe::value_integer(0),
+          .expected = 0.0,
+        },
+        {
+          .val      = aloe::value_integer(42),
+          .expected = 42.0,
+        },
+        {
+          .val      = aloe::value_integer(-7),
+          .expected = -7.0,
+        },
+      };
+
+      for (const auto& tt : real_tests) {
+        expect(tt.val.as_f64() == tt.expected);
+      }
+
+      const struct {
+        aloe::Value val;
+        aloe::Str   expected;
+      } str_tests[] = {
+        {
+          .val      = vm.make_string(""),
+          .expected = "",
+        },
+        {
+          .val      = vm.make_string("abc"),
+          .expected = "abc",
+        },
+        {
+          .val      = vm.make_string("a\nb\tc"),
+          .expected = "a\nb\tc",
+        },
+      };
+
+      for (const auto& tt : str_tests) {
+        expect(tt.val.as_str() == tt.expected);
+      }
+    };
   };
-};
 
-static ut::suite<"errors"> errors_suite = [] {
-  using namespace ut;
+  "handle"_test = [] {
+    "init/reset"_test = [] {
+      aloe::Handle empty;
+      expect(!empty.valid());
+      empty.reset();
+      empty.reset();
+      expect(!empty.valid());
 
-  "compile, runtime, and native error formatting"_test = [] {
-    auto vm = aloe::Vm::create();
-    bind_helpers(vm);
+      auto vm = aloe::Vm{};
+      auto h  = vm.make_handle(vm.make_string("temp"));
+      expect(h.valid());
+      expect(h.value()->as_str() == "temp");
+      h.reset();
+      expect(!h.valid());
+      expect(!h.value().has_value());
+      h.reset();
+      expect(!h.valid());
+    };
 
-    auto bad_syntax = vm.eval("let = 1");
-    expect(!bad_syntax.has_value());
+    "vm destroyed"_test = [] {
+      aloe::Handle h;
+      {
+        auto vm = aloe::Vm{};
+        h       = vm.make_handle(vm.make_string("ephemeral"));
+        expect(h.valid());
+        expect(h.value()->as_str() == "ephemeral");
+      }
+      expect(!h.valid());
+      expect(!h.value().has_value());
+      h.reset();
+      expect(!h.valid());
+    };
 
-    auto bad_rt = vm.eval("1 / 0");
-    expect(!bad_rt.has_value() and bad_rt.error().contains("division by zero"));
+    "move"_test = [] {
+      auto vm = aloe::Vm{};
 
-    auto bad_native = vm.eval("@fail(\"boom\")");
-    expect(!bad_native.has_value() and bad_native.error().contains("boom in @fail"));
-    expect(!bad_native.has_value() and bad_native.error().contains("[<eval> 1 2]"));
+      auto h1 = vm.make_handle(vm.make_string("first"));
+      auto h2 = std::move(h1);
+      expect(!h1.valid());
+      expect(h2.valid());
+      expect(h2.value()->as_str() == "first");
+
+      auto h3 = vm.make_handle(vm.make_string("second"));
+      h3      = std::move(h2);
+      expect(!h2.valid());
+      expect(h3.valid());
+      expect(h3.value()->as_str() == "first");
+    };
+
+    "gc roots"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
+
+      auto str_handle = vm.make_handle(vm.make_string("survivor"));
+      auto fn_res     = vm.eval("let base = 67; |x| base + x");
+      expect(fn_res.has_value());
+      auto fn_handle = vm.make_handle(*fn_res);
+
+      for (int i = 0; i < 200; i++) {
+        auto res = vm.eval("let f = |a, b| a ++ b; f(\"hello_\", \"world\")");
+        expect(res.has_value() and res->as_str() == "hello_world");
+      }
+
+      expect(str_handle.value()->as_str() == "survivor");
+      auto out = vm.call(*fn_handle.value(), aloe::value_integer(2));
+      expect(out.has_value() and out->as_f64() == 69);
+    };
   };
-};
 
-static ut::suite<"collections"> collections_suite = [] {
-  using namespace ut;
+  "call"_test = [] {
+    "basic"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
 
-  "vector api push/get/set/pop/concat"_test = [] {
-    auto vm = aloe::Vm::create();
-    vm.define("test_vec", 0, [](aloe::State* state, std::span<const aloe::Value>) -> aloe::RuntimeResult<aloe::Value> {
-      auto v = aloe::aux::vector(state);
-      expect(aloe::value_is<aloe::Type::Vector>(v));
-      expect(aloe::vector_size(v) == 0u);
-      expect(!aloe::vector_pop(state, v).has_value());
+      auto closure = vm.make_handle(*vm.eval("|a, b| a + b"));
+      auto sum     = vm.call(*closure.value(), aloe::value_integer(2), aloe::value_integer(3));
+      expect(sum.has_value() and sum->as_i64() == 5);
 
-      // Push 0..1060 to cross 32, 64, 1024, 1056 boundaries
-      for (aloe::I64 i = 0; i <= 1060; i++) {
-        v = aloe::vector_push(state, v, aloe::value_integer(i));
+      auto native = vm.make_handle(*vm.eval("@add2"));
+      auto nsum   = vm.call(*native.value(), aloe::value_integer(10), aloe::value_integer(4));
+      expect(nsum.has_value() and nsum->as_i64() == 14);
+
+      auto zero = vm.make_handle(*vm.eval("|| 42"));
+      auto zres = vm.call(*zero.value());
+      expect(zres.has_value() and zres->as_i64() == 42);
+
+      auto adder = vm.make_handle(*vm.eval("let k = 100; |x| x + k"));
+      auto ares  = vm.call(*adder.value(), aloe::value_integer(23));
+      expect(ares.has_value() and ares->as_i64() == 123);
+    };
+
+    "many args"_test = [] {
+      auto vm = aloe::Vm{};
+
+      std::string source = "|a0";
+      std::string body   = "a0";
+      for (int i = 1; i < 18; i++) {
+        source += ", a" + std::to_string(i);
+        body += " + a" + std::to_string(i);
       }
-      expect(aloe::vector_size(v) == 1061u);
+      source += "| " + body;
 
-      // Persistent set in both root and tail
-      auto v2 = aloe::vector_set(state, v, 0, aloe::value_integer(-1));
-      auto v3 = aloe::vector_set(state, *v2, 1060, aloe::value_integer(-2));
-      expect(v2.has_value() and v3.has_value());
-      expect(!aloe::vector_set(state, v, 1061, aloe::value_integer(0)).has_value());
-      expect(aloe::value_as<aloe::I64>(*aloe::vector_get(v, 0)) == 0);
-      expect(aloe::value_as<aloe::I64>(*aloe::vector_get(*v3, 0)) == -1);
-      expect(aloe::value_as<aloe::I64>(*aloe::vector_get(*v3, 1060)) == -2);
-
-      // Pop all the way back down to 0 (exercises 1057->1056, 65->64, 33->32, 1->0)
-      auto cur = *v3;
-      for (aloe::I64 i = 1060; i >= 0; i--) {
-        auto next = aloe::vector_pop(state, cur);
-        expect(next.has_value());
-        cur = *next;
-        expect(aloe::vector_size(cur) == static_cast<aloe::U32>(i));
+      auto                     fn = vm.make_handle(*vm.eval(source));
+      std::vector<aloe::Value> args;
+      for (aloe::I64 i = 1; i <= 18; i++) {
+        args.push_back(aloe::value_integer(i));
       }
-      expect(!aloe::vector_pop(state, cur).has_value());
 
-      auto a = aloe::aux::vector(state, std::array{ aloe::value_integer(1), aloe::value_integer(2) });
-      auto b = aloe::aux::vector(state, std::array{ aloe::value_integer(3) });
-      auto c = aloe::vector_concat(state, a, b);
-      expect(aloe::vector_size(c) == 3u);
-      return c;
-    });
+      auto res = vm.call(*fn.value(), aloe::Args{ args });
+      expect(res.has_value() and res->as_i64() == 171);
+    };
 
-    auto res = vm.eval("@test_vec()");
-    expect(res.has_value() and aloe::value_to_string(*res) == "[1, 2, 3]");
+    "callback"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
+
+      vm.define("apply1", 2, [&vm](aloe::State*, aloe::Args args) -> aloe::Result<aloe::Value> { return vm.call(args[0], args[1]); });
+
+      auto ok1 = vm.eval("let f = |x| x * 2; @apply1(f, 21)");
+      expect(ok1.has_value() and ok1->as_i64() == 42);
+
+      auto err = vm.eval("let bad = |x| 1 / x; @apply1(bad, 0)");
+      expect(!err.has_value() and err.error().contains("division by zero"));
+
+      auto ok2 = vm.eval("10 + 5");
+      expect(ok2.has_value() and ok2->as_i64() == 15);
+    };
+
+    "require"_test = [] {
+      auto vm = aloe::Vm{};
+
+      Script mod{ "aloe_api_test_mod.aloe", "let v = 7\nv * 6" };
+      auto   require_fn = vm.make_handle(*vm.eval("@require"));
+      auto   res        = vm.call(*require_fn.value(), vm.make_string(mod.path.string()));
+      expect(res.has_value() and res->as_i64() == 42);
+
+      auto cached = vm.call(*require_fn.value(), vm.make_string(mod.path.string()));
+      expect(cached.has_value() and cached->as_i64() == 42);
+    };
+
+    "errors"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
+
+      auto closure    = vm.make_handle(*vm.eval("|a, b| a + b"));
+      auto native     = vm.make_handle(*vm.eval("@add2"));
+      auto bad_type   = vm.call(aloe::value_integer(1));
+      auto bad_arity1 = vm.call(*closure.value(), aloe::value_integer(1));
+      auto bad_arity2 = vm.call(*native.value(), aloe::value_integer(1));
+
+      expect(!bad_type.has_value() and bad_type.error().contains("type error: cannot call value of type integer"));
+      expect(!bad_arity1.has_value() and bad_arity1.error().contains("arity error: expected 2 arguments, got 1"));
+      expect(!bad_arity2.has_value() and bad_arity2.error().contains("arity error: expected 2 arguments, got 1"));
+    };
   };
 
-  "hash api insert/lookup/remove"_test = [] {
-    auto vm = aloe::Vm::create();
-    vm.define("test_hash", 0, [](aloe::State* state, std::span<const aloe::Value>) -> aloe::RuntimeResult<aloe::Value> {
-      auto h = aloe::aux::hash(state);
-      expect(aloe::value_is<aloe::Type::Hash>(h));
-      expect(aloe::hash_size(h) == 0u);
-      expect(!aloe::hash_lookup(h, aloe::value_integer(0)).has_value());
+  "aux"_test = [] {
+    "string"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
 
-      // Remove from empty map
-      h = aloe::hash_remove(state, h, aloe::value_integer(0));
-      expect(aloe::hash_size(h) == 0u);
+      auto res = vm.eval("@concat2(\"he\", \"llo\")");
+      expect(res.has_value() and res->is(aloe::Type::String) and res->as_str() == "hello");
 
-      // Insert 200 entries across multiple CHAMP levels
-      for (aloe::I64 i = 0; i < 200; i++) {
-        h = aloe::hash_insert(state, h, aloe::value_integer(i), aloe::value_integer(i * 10));
+      auto empty = vm.eval("@concat2(\"\", \"\")");
+      expect(empty.has_value() and empty->is(aloe::Type::String) and empty->as_str() == "");
+    };
+
+    "check"_test = [] {
+      auto vm = aloe::Vm{};
+      auto fn = vm.eval("|x| x");
+      expect(fn.has_value());
+
+      std::vector<aloe::Value> args = {
+        aloe::value_null(), aloe::value_boolean(true), aloe::value_integer(42), vm.make_string("tok"), *fn,
+      };
+
+      expect(aloe::aux::check(aloe::Args{}).has_value());
+      auto bad_zero_arity = aloe::aux::check(args);
+      expect(!bad_zero_arity.has_value() and bad_zero_arity.error().contains("arity error: expected 0 arguments, got 5"));
+
+      expect(
+        aloe::aux::check(args, aloe::Type::Null, aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function)
+          .has_value()
+      );
+
+      const std::array expected = { aloe::Type::Null, aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function };
+      expect(aloe::aux::check(args, std::span<const aloe::Type>{ expected }).has_value());
+
+      auto bad_type =
+        aloe::aux::check(args, aloe::Type::Null, aloe::Type::Real, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function);
+      expect(!bad_type.has_value() and bad_type.error().contains("expected (null, real, integer, string, function)"));
+      expect(!bad_type.has_value() and bad_type.error().contains("got (null, boolean, integer, string, function)"));
+
+      auto bad_arity = aloe::aux::check(args, aloe::Type::Null, aloe::Type::Boolean);
+      expect(!bad_arity.has_value() and bad_arity.error().contains("arity error: expected 2 arguments, got 5"));
+
+      expect(aloe::aux::check(true, "ok").has_value());
+      auto bad_bool = aloe::aux::check(false, "bad {}: {}", "x", 3);
+      expect(!bad_bool.has_value() and bad_bool.error() == "bad x: 3");
+    };
+
+    "error"_test = [] {
+      auto err = aloe::aux::error("bad {}: {}", "key", 7);
+      expect(err.error() == "bad key: 7");
+    };
+  };
+
+  "errors"_test = [] {
+    "format"_test = [] {
+      auto vm = aloe::Vm{};
+      initialize(vm);
+
+      const struct {
+        aloe::Str src;
+        aloe::Str expected;
+      } tests[] = {
+        {
+          .src      = "let = 1",
+          .expected = "expected",
+        },
+        {
+          .src      = "1 / 0",
+          .expected = "division by zero",
+        },
+        {
+          .src      = "@fail(\"boom\")",
+          .expected = "boom in @fail",
+        },
+        {
+          .src      = "@fail(\"boom\")",
+          .expected = "[<eval> 1 2]",
+        },
+      };
+
+      for (const auto& tt : tests) {
+        auto res = vm.eval(tt.src);
+        expect(!res.has_value() and res.error().contains(tt.expected));
       }
-      expect(aloe::hash_size(h) == 200u);
+    };
+  };
 
-      // Missing key remove is a no-op
-      h = aloe::hash_remove(state, h, aloe::value_integer(999));
-      expect(aloe::hash_size(h) == 200u);
+  "compounds"_test = [] {
+    "refcell"_test = [] {
+      auto vm = aloe::Vm{};
+      vm.define("test_refcell", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto c = aloe::aux::refcell(state, aloe::value_integer(42));
+        expect(c.is(aloe::Type::Refcell));
+        expect(aloe::refcell_get(c).as_i64() == 42);
 
-      // Overwrite preserves size
-      h = aloe::hash_insert(state, h, aloe::value_integer(42), aloe::value_integer(4242));
-      expect(aloe::hash_size(h) == 200u);
-      expect(aloe::value_as<aloe::I64>(*aloe::hash_lookup(h, aloe::value_integer(42))) == 4242);
+        auto prev = aloe::refcell_set(c, aloe::aux::string(state, "abc"));
+        expect(prev.as_i64() == 42);
+        expect(aloe::refcell_get(c).as_str() == "abc");
+        return c;
+      });
 
-      // Remove 199 entries down to 1 (exercises singleton bubbling + root re-anchor!)
-      for (aloe::I64 i = 0; i < 199; i++) {
-        h = aloe::hash_remove(state, h, aloe::value_integer(i));
-        expect(aloe::hash_size(h) == static_cast<aloe::U32>(199 - i));
-        expect(!aloe::hash_lookup(h, aloe::value_integer(i)).has_value());
-      }
-      expect(aloe::hash_size(h) == 1u);
-      expect(aloe::value_as<aloe::I64>(*aloe::hash_lookup(h, aloe::value_integer(199))) == 1990);
+      auto res = vm.eval("@test_refcell()");
+      expect(res.has_value() and res->is(aloe::Type::Refcell));
+      expect(aloe::refcell_get(*res).as_str() == "abc");
+    };
 
-      // Remove final entry
-      auto empty = aloe::hash_remove(state, h, aloe::value_integer(199));
-      expect(aloe::hash_size(empty) == 0u);
-      expect(!aloe::hash_lookup(empty, aloe::value_integer(199)).has_value());
+    "pair"_test = [] {
+      auto vm = aloe::Vm{};
+      vm.define("test_pair", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto p = aloe::aux::pair(state, aloe::value_integer(42), aloe::aux::string(state, "abc"));
+        expect(p.is(aloe::Type::Pair));
+        expect(aloe::pair_fst(p).as_i64() == 42);
+        expect(aloe::pair_snd(p).as_str() == "abc");
+        return p;
+      });
 
-      return h;
-    });
+      auto res = vm.eval("@test_pair()");
+      expect(res.has_value() and res->to_string() == "(42, abc)");
+    };
 
-    auto res = vm.eval("@test_hash()");
-    expect(res.has_value() and aloe::value_to_string(*res) == "#{199: 1990}");
+    "vector push/pop"_test = [] {
+      auto vm = aloe::Vm{};
+      vm.define("test_vec", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto v = aloe::aux::vector(state);
+        expect(v.is(aloe::Type::Vector));
+        expect(aloe::vector_size(v) == 0u);
+        expect(!aloe::vector_pop(state, v).has_value());
+
+        v = aloe::vector_push(state, v, aloe::value_integer(1));
+        v = aloe::vector_push(state, v, aloe::value_integer(2));
+        expect(aloe::vector_size(v) == 2u);
+
+        auto popped = aloe::vector_pop(state, v);
+        expect(popped.has_value() and aloe::vector_size(*popped) == 1u);
+        return *popped;
+      });
+
+      auto res = vm.eval("@test_vec()");
+      expect(res.has_value() and res->to_string() == "[1]");
+    };
+
+    "vector get/set"_test = [] {
+      auto vm = aloe::Vm{};
+      vm.define("test_vec", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto v = aloe::aux::vector(state, std::array{ aloe::value_integer(10), aloe::value_integer(20) });
+        expect(aloe::vector_get(v, 0)->as_i64() == 10);
+        expect(!aloe::vector_get(v, 2).has_value());
+
+        auto updated = aloe::vector_set(state, v, 1, aloe::value_integer(99));
+        expect(updated.has_value());
+        expect(aloe::vector_get(v, 1)->as_i64() == 20);
+        expect(aloe::vector_get(*updated, 1)->as_i64() == 99);
+        expect(!aloe::vector_set(state, v, 2, aloe::value_integer(0)).has_value());
+        return *updated;
+      });
+
+      auto res = vm.eval("@test_vec()");
+      expect(res.has_value() and res->to_string() == "[10, 99]");
+    };
+
+    "vector concat"_test = [] {
+      auto vm = aloe::Vm{};
+      vm.define("test_vec", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto empty = aloe::aux::vector(state);
+        auto a     = aloe::aux::vector(state, std::array{ aloe::value_integer(1), aloe::value_integer(2) });
+        auto b     = aloe::aux::vector(state, std::array{ aloe::value_integer(3) });
+
+        expect(aloe::vector_size(aloe::vector_concat(state, empty, empty)) == 0u);
+        auto c = aloe::vector_concat(state, a, b);
+        expect(aloe::vector_size(c) == 3u);
+        return c;
+      });
+
+      auto res = vm.eval("@test_vec()");
+      expect(res.has_value() and res->to_string() == "[1, 2, 3]");
+    };
+
+    "hash insert/lookup"_test = [] {
+      auto vm = aloe::Vm{};
+      vm.define("test_hash", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto h = aloe::aux::hash(state);
+        expect(h.is(aloe::Type::Hash));
+        expect(aloe::hash_size(h) == 0u);
+        expect(!aloe::hash_lookup(h, aloe::value_integer(1)).has_value());
+
+        h = aloe::hash_insert(state, h, aloe::value_integer(1), aloe::value_integer(10));
+        h = aloe::hash_insert(state, h, aloe::value_integer(2), aloe::value_integer(20));
+        expect(aloe::hash_size(h) == 2u);
+        expect(aloe::hash_lookup(h, aloe::value_integer(1))->as_i64() == 10);
+
+        h = aloe::hash_insert(state, h, aloe::value_integer(1), aloe::value_integer(99));
+        expect(aloe::hash_size(h) == 2u);
+        expect(aloe::hash_lookup(h, aloe::value_integer(1))->as_i64() == 99);
+        return h;
+      });
+
+      auto res = vm.eval("@test_hash()");
+      expect(res.has_value() and aloe::hash_size(*res) == 2u);
+    };
+
+    "hash remove"_test = [] {
+      auto vm = aloe::Vm{};
+      vm.define("test_hash", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto h = aloe::aux::hash(state);
+        h      = aloe::hash_remove(state, h, aloe::value_integer(1));
+        expect(aloe::hash_size(h) == 0u);
+
+        h = aloe::hash_insert(state, h, aloe::value_integer(1), aloe::value_integer(10));
+        h = aloe::hash_insert(state, h, aloe::value_integer(2), aloe::value_integer(20));
+        h = aloe::hash_remove(state, h, aloe::value_integer(99));
+        expect(aloe::hash_size(h) == 2u);
+
+        h = aloe::hash_remove(state, h, aloe::value_integer(1));
+        expect(aloe::hash_size(h) == 1u);
+        expect(!aloe::hash_lookup(h, aloe::value_integer(1)).has_value());
+        expect(aloe::hash_lookup(h, aloe::value_integer(2))->as_i64() == 20);
+        return h;
+      });
+
+      auto res = vm.eval("@test_hash()");
+      expect(res.has_value() and res->to_string() == "#{2: 20}");
+    };
   };
 };

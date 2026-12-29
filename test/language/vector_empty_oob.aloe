@@ -1,2 +1,0 @@
-// expect error: index out of bound
-[][0]

@@ -1,3 +1,0 @@
-// expect: mid
-let n = 2
-if n == 1 { "low" } else if n == 2 { "mid" } else { "high" }

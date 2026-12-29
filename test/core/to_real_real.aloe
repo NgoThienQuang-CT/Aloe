@@ -1,2 +1,0 @@
-// expect: 7.5
-@toReal(7.5)

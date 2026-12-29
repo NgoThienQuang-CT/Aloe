@@ -1,7 +1,0 @@
-// expect: mid
-let n = 2
-case {
-  when n == 1 -> "low"
-  when n == 2 -> "mid"
-  else -> "high"
-}

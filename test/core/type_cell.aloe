@@ -1,2 +1,0 @@
-// expect: cell
-@type(@cellNew(0))

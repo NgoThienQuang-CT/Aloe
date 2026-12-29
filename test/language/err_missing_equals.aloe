@@ -1,2 +1,0 @@
-// expect error: expected '=' after name
-let x 1

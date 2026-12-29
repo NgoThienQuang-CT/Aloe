@@ -1,9 +1,9 @@
-#include "aloe_syntax.h"
-
 #include <bit>
 #include <format>
 #include <iterator>
 #include <ranges>
+
+#include "aloe_syntax.h"
 
 namespace aloe::internal {
 
@@ -96,6 +96,22 @@ auto Syntax::at(StmtExt ext) const -> std::span<const StmtIdx> {
 auto Syntax::render(const Syntax& pool, const Source& source) -> String {
   String out;
   out.reserve(source.text().size());
+  Usize depth = 0;
+
+  auto newline = [&] {
+    out += '\n';
+    out.append(depth * 2, ' ');
+  };
+
+  auto into_indent = [&](auto&& fn) {
+    depth++;
+    fn();
+    depth--;
+  };
+
+  auto is_seq = [&](ExprIdx idx) {
+    return std::holds_alternative<Expr::Sequence>(pool.at(idx).type);
+  };
 
   auto render_stmt = [&](auto&& stmt_fn, auto&& expr_fn, StmtIdx idx) -> void {
     auto expr = [&](ExprIdx e) {
@@ -113,6 +129,25 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
         [&](const Stmt::Define& s) {
           out += "(define ";
           expr(s.name);
+          out += ' ';
+          expr(s.expr);
+          out += ')';
+        },
+        [&](const Stmt::DefineDestruct& s) {
+          out += "(define (";
+          for (auto i = 0; const auto& name : pool.at(s.name_list)) {
+            if (i++ != 0) {
+              out += ' ';
+            }
+            expr(name);
+          }
+          out += ") ";
+          expr(s.expr);
+          out += ')';
+        },
+        [&](const Stmt::Assign& s) {
+          out += "(assign ";
+          expr(s.target);
           out += ' ';
           expr(s.expr);
           out += ')';
@@ -142,8 +177,13 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
           out += source[span];
         },
         [&](const Expr::Extern&) {
-          out += "(extern";
+          out += "(extern ";
           out += source[span];
+          out += ')';
+        },
+        [&](const Expr::Refcell& e) {
+          out += "(refcell ";
+          expr(e.expr);
           out += ')';
         },
         [&](const Expr::String&) {
@@ -178,12 +218,20 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
         [&](const Expr::Cond& e) {
           out += "(if ";
           expr(e.cond);
-          out += ' ';
-          expr(e.then_);
-          if (e.else_ != ExprIdx::None) {
+          if (!is_seq(e.then_) and e.else_ == ExprIdx::None) {
             out += ' ';
-            expr(e.else_);
+            expr(e.then_);
+            out += ')';
+            return;
           }
+          into_indent([&] {
+            newline();
+            expr(e.then_);
+            if (e.else_ != ExprIdx::None) {
+              newline();
+              expr(e.else_);
+            }
+          });
           out += ')';
         },
         [&](const Expr::Case& e) {
@@ -192,18 +240,22 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
             out += ' ';
             expr(e.subject);
           }
-          for (auto arm : pool.at(e.arms) | std::views::chunk(2)) {
-            out += " (when ";
-            expr(arm[0]);
-            out += ' ';
-            expr(arm[1]);
-            out += ')';
-          }
-          if (e.fallback != ExprIdx::None) {
-            out += " (else ";
-            expr(e.fallback);
-            out += ')';
-          }
+          into_indent([&] {
+            for (auto arm : pool.at(e.arms) | std::views::chunk(2)) {
+              newline();
+              out += "(when ";
+              expr(arm[0]);
+              out += ' ';
+              expr(arm[1]);
+              out += ')';
+            }
+            if (e.fallback != ExprIdx::None) {
+              newline();
+              out += "(else ";
+              expr(e.fallback);
+              out += ')';
+            }
+          });
           out += ')';
         },
         [&](const Expr::Pair& e) {
@@ -222,14 +274,29 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
           out += ')';
         },
         [&](const Expr::Hash& e) {
+          auto elts = pool.at(e.elts);
           out += "(hash";
-          for (auto pair : pool.at(e.elts) | std::views::chunk(2)) {
-            out += " (";
-            expr(pair[0]);
-            out += ' ';
-            expr(pair[1]);
+          if (elts.size() <= 2) {
+            for (auto pair : elts | std::views::chunk(2)) {
+              out += " (";
+              expr(pair[0]);
+              out += ' ';
+              expr(pair[1]);
+              out += ')';
+            }
             out += ')';
+            return;
           }
+          into_indent([&] {
+            for (auto pair : elts | std::views::chunk(2)) {
+              newline();
+              out += '(';
+              expr(pair[0]);
+              out += ' ';
+              expr(pair[1]);
+              out += ')';
+            }
+          });
           out += ')';
         },
         [&](const Expr::Index& e) {
@@ -247,11 +314,22 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
           out += ')';
         },
         [&](const Expr::Sequence& e) {
+          auto stmts = pool.at(e.stmt_list);
           out += "(seq";
-          for (auto s : pool.at(e.stmt_list)) {
-            out += ' ';
-            stmt(s);
+          if (stmts.size() <= 1) {
+            for (auto s : stmts) {
+              out += ' ';
+              stmt(s);
+            }
+            out += ')';
+            return;
           }
+          into_indent([&] {
+            for (auto s : stmts) {
+              newline();
+              stmt(s);
+            }
+          });
           out += ')';
         },
         [&](const Expr::Function& e) {
@@ -262,8 +340,17 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
             }
             expr(param);
           }
-          out += ") ";
-          expr(e.body);
+          out += ')';
+          if (!is_seq(e.body) or pool.at(std::get<Expr::Sequence>(pool.at(e.body).type).stmt_list).size() <= 1) {
+            out += ' ';
+            expr(e.body);
+            out += ')';
+            return;
+          }
+          into_indent([&] {
+            newline();
+            expr(e.body);
+          });
           out += ')';
         },
         [&](const Expr::Call& e) {

@@ -1,2 +1,0 @@
-// expect: true
-@toVector("aloe") == ["a", "l", "o", "e"] and @toVector("") == []

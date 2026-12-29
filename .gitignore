@@ -1,5 +1,7 @@
 .cache/
 .xmake/
+bin/
 build/
 draft/
+fmt/_build/
 graphify-out/

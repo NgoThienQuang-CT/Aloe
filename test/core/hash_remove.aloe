@@ -1,5 +1,0 @@
-// expect: true
-let h = #{ a: 1, b: 2 }
-let h2 = @hashRemove(h, "a")
-let h3 = @hashRemove(h2, "missing")
-h.a == 1 and h2.a == null and @length(h2) == 1 and h3 == h2

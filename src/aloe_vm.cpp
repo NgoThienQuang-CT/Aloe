@@ -1,10 +1,9 @@
-#include "aloe_vm.h"
-
 #include <algorithm>
 #include <ranges>
 
 #include "aloe_core.h"
 #include "aloe_number.h"
+#include "aloe_vm.h"
 
 namespace aloe::internal {
 template <typename... Args>
@@ -111,11 +110,6 @@ auto Vm::execute() -> RuntimeResult<Value> {
     frame->ip = ip;
   };
 
-  auto wipe_frame = [&] {
-    const auto* proto = frame->fn->proto;
-    std::fill_n(&R[proto->arity], proto->peakreg - proto->arity, Value::null());
-  };
-
   auto trace = [&] {
     if constexpr (trace_vm) {
       const auto* proto = frame->fn->proto;
@@ -139,10 +133,9 @@ auto Vm::execute() -> RuntimeResult<Value> {
     goto* dispatch[static_cast<U8>((instr = *ip++) & 0xFF)]; \
   } while (false)
 
-#define loop      \
-  do {            \
-    wipe_frame(); \
-    fetch();      \
+#define loop \
+  do {       \
+    fetch(); \
   } while (false);
 
 #define when(type) opcode_##type : if (auto i = instr_from<OpCode::type>(instr); true)
@@ -215,7 +208,9 @@ auto Vm::execute() -> RuntimeResult<Value> {
     std::copy_n(&R[A + 1], B, R);                        \
                                                          \
     /* ///>>> updates current frame */                   \
-    ip = (frame->fn = fn)->proto->code.ptr;              \
+    frame->fn = fn;                                      \
+    ip        = fn->proto->code.ptr;                     \
+    k         = fn->proto->crate->constants.ptr;         \
   } while (false)
 
   load_frame();
@@ -252,8 +247,8 @@ auto Vm::execute() -> RuntimeResult<Value> {
       fetch();
     }
     when(GetIndex) {
-      auto target = R[B];
-      auto index  = R[C];
+      auto target = R[A];
+      auto index  = R[B];
 
       switch (target.type) {
         case ValueType::Vector: {
@@ -280,13 +275,32 @@ auto Vm::execute() -> RuntimeResult<Value> {
       }
     }
     when(GetField) {
-      auto target = R[B];
-      auto field  = K[C];
+      auto target = R[A];
+      auto field  = K[Bx];
 
       switch (target.type) {
         case ValueType::Hash:
           R[A] = target.as_object<ObjectHash>()->lookup(field).value_or(Value::null());
           fetch();
+        case ValueType::Refcell:
+          if (field.type == ValueType::String and Str{ field.as_object<ObjectString>()->data } == "val") [[likely]] {
+            R[A] = target.as_object<ObjectRefcell>()->val;
+            fetch();
+          }
+          return_error("field error: refcell has no field '{}'", field.to_string());
+        case ValueType::Pair:
+          if (field.type == ValueType::String) [[likely]] {
+            auto name = Str{ field.as_object<ObjectString>()->data };
+            if (name == "fst") {
+              R[A] = target.as_object<ObjectPair>()->fst;
+              fetch();
+            }
+            if (name == "snd") {
+              R[A] = target.as_object<ObjectPair>()->snd;
+              fetch();
+            }
+          }
+          return_error("field error: pair has no field '{}'", field.to_string());
         [[unlikely]] default:
           return_error("type error: cannot access field on value of type {}", target.type_name());
       }
@@ -406,7 +420,6 @@ auto Vm::execute() -> RuntimeResult<Value> {
           save_frame();  ///>>> saves old frame
           fn_invoke_closure();
           load_frame();  ///>>> loads new frame
-          wipe_frame();  ///>>> prevents reading garbage values
           fetch();
         case ValueType::Native:
           save_frame();
@@ -416,7 +429,6 @@ auto Vm::execute() -> RuntimeResult<Value> {
           }
           else {
             load_frame();
-            wipe_frame();
             fetch();
           }
         [[unlikely]] default:
@@ -428,7 +440,6 @@ auto Vm::execute() -> RuntimeResult<Value> {
         case ValueType::Closure:
           save_frame();
           fn_invoke_closure_tail();
-          wipe_frame();
           fetch();
         case ValueType::Native:
           save_frame();
@@ -438,7 +449,6 @@ auto Vm::execute() -> RuntimeResult<Value> {
           }
           else {
             load_frame();
-            wipe_frame();
             fetch();
           }
         [[unlikely]] default:
@@ -484,6 +494,18 @@ auto Vm::execute() -> RuntimeResult<Value> {
 
       R[A] = Value::from(vec);
       collect();
+      fetch();
+    }
+    when(NewRefcell) {
+      R[A] = Value::from(gc.create<ObjectRefcell>(R[B]));
+      collect();
+      fetch();
+    }
+    when(SetRefcell) {
+      if (R[A].type != ValueType::Refcell) [[unlikely]] {
+        return_error("type error: cannot assign to value of type {}", R[A].type_name());
+      }
+      R[A].as_object<ObjectRefcell>()->val = R[B];
       fetch();
     }
     when(Closure) {
@@ -567,8 +589,8 @@ auto Gc::destroy(Object* obj) -> void {
   print("{:p} destroy", static_cast<void*>(obj));
 
   switch (obj->type) {
-    case Object::Type::Cell:
-      mem.release(Value::from(obj).as_object<ObjectCell>()->destroy(&mem));
+    case Object::Type::Refcell:
+      mem.release(Value::from(obj).as_object<ObjectRefcell>()->destroy(&mem));
       return;
     case Object::Type::Pair:
       mem.release(Value::from(obj).as_object<ObjectPair>()->destroy(&mem));
@@ -645,6 +667,13 @@ auto Vm::collect() -> void {
       }
     }
   });
+
+  //> wipe frame to clean after free (garbage values)
+  auto* nextreg = stack.data();
+  for (const auto& frame : std::span{ frames.data(), next_frame }) {
+    nextreg = std::max(nextreg, frame.regs + frame.fn->proto->peakreg);
+  }
+  std::fill(nextreg, stack.end(), Value::null());
 }
 
 auto Gc::sweep() -> void {
@@ -671,8 +700,8 @@ auto Gc::blacken(Object* obj) -> void {
   print("{:p} blacken", static_cast<void*>(obj));
 
   switch (obj->type) {
-    case Object::Type::Cell:
-      mark(Value::from(obj).as_object<ObjectCell>()->val);
+    case Object::Type::Refcell:
+      mark(Value::from(obj).as_object<ObjectRefcell>()->val);
       break;
     case Object::Type::Pair: {
       const auto* pair = Value::from(obj).as_object<ObjectPair>();
@@ -731,7 +760,7 @@ auto Gc::mark(Value value) -> void {
     case ValueType::Integer:
     case ValueType::Boolean:
       return;
-    case ValueType::Cell:
+    case ValueType::Refcell:
     case ValueType::Pair:
     case ValueType::Vector:
     case ValueType::VectorNode:
@@ -761,7 +790,7 @@ auto Frame::render() const -> String {
   const auto& source = proto->crate->source;
   auto        errip  = static_cast<Usize>(std::max<std::ptrdiff_t>(1, ip - proto->code.ptr) - 1);
   auto [lno, cno]    = source.position(proto->locs[errip]);
-  return std::format("      [{} {} {}] in {}\n      {}\n", source.path(), lno, cno, Str{ proto->name }, source.line(lno));
+  return std::format("   [{} {} {}] in {}\n      {}\n", source.path(), lno, cno, Str{ proto->name }, source.line(lno));
 }
 
 auto check_arity(const Vm* vm, U32 expected, Usize actual) -> RuntimeResult<Unit> {

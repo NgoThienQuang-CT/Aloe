@@ -17,11 +17,12 @@ class Parser {
   auto parse() -> CompileResult<Syntax>;
 
  private:
-  static constexpr U8 pipeline_bp = 10;
-  static constexpr U8 prefix_bp   = 80;
-  static constexpr U8 call_bp     = 90;
-  static constexpr U8 index_bp    = call_bp;
-  static constexpr U8 field_bp    = call_bp;
+  static constexpr U8 pipeline_bp    = 10;
+  static constexpr U8 prefix_bp      = 80;
+  static constexpr U8 call_bp        = 90;
+  static constexpr U8 index_bp       = call_bp;
+  static constexpr U8 field_bp       = call_bp;
+  static constexpr U8 existential_bp = call_bp;
 
   Parser(const Source& source, Lexer lexer, Token token);
 
@@ -57,7 +58,16 @@ class Parser {
   auto parse_with() -> CompileResult<StmtIdx>;
   auto parse_expr() -> CompileResult<ExprIdx>;
   auto parse_expr(U8 min_bp) -> CompileResult<ExprIdx>;
+  auto parse_call(ExprIdx lhs) -> CompileResult<ExprIdx>;
+  auto parse_index(ExprIdx lhs) -> CompileResult<ExprIdx>;
+  auto parse_field(ExprIdx lhs) -> CompileResult<ExprIdx>;
+  auto parse_existential(ExprIdx lhs) -> CompileResult<ExprIdx>;
+  auto parse_pipeline(ExprIdx lhs) -> CompileResult<ExprIdx>;
   auto parse_primary() -> CompileResult<ExprIdx>;
+  auto parse_integer() -> CompileResult<ExprIdx>;
+  auto parse_double() -> CompileResult<ExprIdx>;
+  auto parse_prefix() -> CompileResult<ExprIdx>;
+  auto parse_refcell() -> CompileResult<ExprIdx>;
   auto parse_pair() -> CompileResult<ExprIdx>;
   auto parse_vector() -> CompileResult<ExprIdx>;
   auto parse_hash() -> CompileResult<ExprIdx>;
@@ -66,6 +76,7 @@ class Parser {
   auto parse_cond() -> CompileResult<ExprIdx>;
   auto parse_case() -> CompileResult<ExprIdx>;
   auto parse_function() -> CompileResult<ExprIdx>;
+  auto parse_name() -> CompileResult<ExprIdx>;
   auto parse_param() -> CompileResult<ExprIdx>;
   auto parse_symbol(auto&& on_error) -> CompileResult<ExprIdx>;
 

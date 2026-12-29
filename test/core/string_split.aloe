@@ -1,2 +1,0 @@
-// expect: true
-@stringSplit("a,b,c", ",") == ["a", "b", "c"] and @stringSplit("a,,b", ",") == ["a", "", "b"] and @stringSplit("a,", ",") == ["a", ""]

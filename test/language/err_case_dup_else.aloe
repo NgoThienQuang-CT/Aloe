@@ -1,5 +1,0 @@
-// expect error: duplicate 'else' in case
-case 1 {
-  else -> 1
-  else -> 2
-}

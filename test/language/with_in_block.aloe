@@ -1,7 +1,0 @@
-// expect: 21
-let give = |x, cb| cb(x)
-let inner = {
-  with x <- give(20)
-  x + 1
-}
-inner

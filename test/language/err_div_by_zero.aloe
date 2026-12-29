@@ -1,2 +1,0 @@
-// expect error: division by zero
-10 / 0

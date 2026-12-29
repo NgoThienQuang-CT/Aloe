@@ -1,9 +1,9 @@
-#include "aloe_crate.h"
-
 #include <algorithm>
 #include <format>
 #include <iterator>
 #include <print>
+
+#include "aloe_crate.h"
 
 namespace aloe::internal {
 
@@ -72,11 +72,13 @@ auto Cargo::deinit(Memory* mem) -> void {
   crate_vec.clear();
 }
 
-auto Cargo::push(Crate&& new_crate) -> Crate* {
+auto Cargo::push(Crate&& new_crate, bool should_cache) -> Crate* {
   auto idx = crate_vec.size();
-  index_map.emplace(new_crate.source.path(), idx);
-  crate_vec.push_back(std::move(new_crate));
+  if (should_cache) {
+    index_map.emplace(new_crate.source.path(), idx);
+  }
 
+  crate_vec.push_back(std::move(new_crate));
   auto* crate = &crate_vec.back();
   for (auto& proto : crate->protos) {
     proto.crate = crate;

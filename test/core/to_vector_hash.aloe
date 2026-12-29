@@ -1,4 +1,0 @@
-// expect: true
-let h = #{ a: 1, b: 2 }
-let xs = @toVector(h)
-@length(xs) == 2 and @length(@toVector(#{})) == 0 and h[@pairFst(xs[0])] == @pairSnd(xs[0]) and h[@pairFst(xs[1])] == @pairSnd(xs[1])

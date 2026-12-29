@@ -21,10 +21,9 @@ class Message {
     Wht = 37,
   };
 
-  [[nodiscard]] static auto ansi(Color color, Str str) -> String;
+  Message(const Source& source, U32 margin, bool enable_color);
 
-  Message(const Source& source, U32 margin, String bar);
-
+  [[nodiscard]] auto ansi(Color color, Str str) const -> String;
   [[nodiscard]] auto single_line(Position s, Position e) const -> String;
   [[nodiscard]] auto multiple_line(Position s, Position e) const -> String;
 
@@ -36,12 +35,17 @@ class Message {
 
   const Source& source;
   U32           margin;
+  bool          enable_color;
   String        bar;
 };
 
-Message::Message(const Source& source, U32 margin, String bar) : source(source), margin(margin), bar(std::move(bar)) {}
+Message::Message(const Source& source, U32 margin, bool enable_color)
+    : source(source), margin(margin), enable_color(enable_color), bar(String(margin, ' ') + ansi(Color::Blu, " | ")) {}
 
-auto Message::ansi(Color color, Str str) -> String {
+auto Message::ansi(Color color, Str str) const -> String {
+  if (!enable_color) {
+    return String{ str };
+  }
   return std::format("\x1b[1;{}m{}\x1b[0m", std::to_underlying(color), str);
 }
 
@@ -107,25 +111,25 @@ auto Message::multiple_line(Position s, Position e) const -> String {
   return out;
 }
 
-auto report(const Source& source, Str message, Span span) -> String {
+}  // namespace
+
+auto report(const Source& source, Str message, Span span, bool enable_color) -> String {
   auto [s, e]    = source.position(span);
   auto    margin = std::max(4U, static_cast<U32>(std::format("{}", e.lno).size()));
-  Message formatted_message{ source, margin, String(margin, ' ') + Message::ansi(Message::Color::Blu, " | ") };
+  Message formatted_message{ source, margin, enable_color };
 
   auto path = source.path().empty() ? Str{ "<stdin>" } : Str{ source.path() };
   auto head = std::format(
     "{} {}: {}\n",
-    Message::ansi(Message::Color::Wht, std::format("[{} {} {}]", path, s.lno, s.cno)),
-    Message::ansi(Message::Color::Red, "error"),
-    Message::ansi(Message::Color::Wht, message)
+    formatted_message.ansi(Message::Color::Wht, std::format("[{} {} {}]", path, s.lno, s.cno)),
+    formatted_message.ansi(Message::Color::Red, "error"),
+    formatted_message.ansi(Message::Color::Wht, message)
   );
 
   return head + (s.lno == e.lno ? formatted_message.single_line(s, e) : formatted_message.multiple_line(s, e));
 }
 
-}  // namespace
-
-auto compile(Vm* vm, Source source) -> RuntimeResult<Crate> {
+auto compile(Vm* vm, Source& source) -> CompileResult<Crate> {
   auto const_handle = Overload{
     [&](Str str) {
       //>
@@ -140,11 +144,7 @@ auto compile(Vm* vm, Source source) -> RuntimeResult<Crate> {
   return Parser::init(source)
     .and_then([](Parser&& parser) { return parser.parse(); })
     .and_then([&](const Syntax& pool) { return CodeGenerator{ pool, source }.generate(); })
-    .transform([&](CrateBuilder&& crate) { return crate.finalize(&vm->gc.mem, std::move(source), const_handle); })
-    .transform_error([&](const auto& err) {
-      const auto& [message, span] = err;
-      return report(source, message, span);
-    });
+    .transform([&](CrateBuilder&& crate) { return crate.finalize(&vm->gc.mem, std::move(source), const_handle); });
 }
 
 }  // namespace aloe::internal

@@ -1,2 +1,0 @@
-// expect error: vector index must be integer
-[1, 2, 3]["0"]

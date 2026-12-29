@@ -1,2 +1,0 @@
-// expect: e
-@stringCharAt("aloe", 3)

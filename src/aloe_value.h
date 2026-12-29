@@ -16,7 +16,7 @@ enum class ValueType : U8 {
   Real,
   Integer,
   Boolean,
-  Cell,
+  Refcell,
   Pair,
   Vector,
   VectorNode,
@@ -29,7 +29,7 @@ enum class ValueType : U8 {
 
 struct Object {
   enum class Type : U8 {
-    Cell,
+    Refcell,
     Pair,
     Vector,
     VectorNode,
@@ -89,10 +89,10 @@ struct Value {
   } as;
 };
 
-struct ObjectCell {
-  [[nodiscard]] static auto create(Memory* mem, Value val) -> ObjectCell*;
+struct ObjectRefcell {
+  [[nodiscard]] static auto create(Memory* mem, Value val) -> ObjectRefcell*;
 
-  auto destroy(Memory* mem) -> ObjectCell*;
+  auto destroy(Memory* mem) -> ObjectRefcell*;
 
   Object obj;
   Value  val;
@@ -272,8 +272,8 @@ struct ObjectNative {
 
 constexpr auto Object::to_value_type() const -> ValueType {
   switch (type) {
-    case Type::Cell:
-      return ValueType::Cell;
+    case Type::Refcell:
+      return ValueType::Refcell;
     case Type::Pair:
       return ValueType::Pair;
     case Type::Vector:

@@ -1,2 +1,0 @@
-// expect error: no native function named 'missing_fn'
-@missing_fn(1)

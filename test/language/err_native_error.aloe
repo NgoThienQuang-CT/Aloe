@@ -1,2 +1,0 @@
-// expect error: boom from native
-@test_fail("boom from native")

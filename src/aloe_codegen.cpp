@@ -1,12 +1,78 @@
-#include "aloe_codegen.h"
-
 #include <algorithm>
 #include <bit>
 #include <format>
 #include <optional>
 #include <ranges>
 
+#include "aloe_codegen.h"
+
 namespace aloe::internal {
+
+namespace {
+
+auto unescape_string(Str raw) -> String {
+  String out;
+  out.reserve(raw.size());
+  Usize index = 0;
+
+  auto lookahead = [&](Usize n = 0) {
+    return index + n >= raw.size() ? '\0' : raw[index + n];
+  };
+
+  for (;;) {
+    switch (lookahead()) {
+      case '\0':
+        if (index >= raw.size()) {
+          return out;
+        }
+        out.push_back('\0');
+        index++;
+        break;
+      case '\\':
+        index++;
+        switch (lookahead()) {
+          case 'n':
+            out.push_back('\n');
+            index++;
+            break;
+          case 'r':
+            out.push_back('\r');
+            index++;
+            break;
+          case 't':
+            out.push_back('\t');
+            index++;
+            break;
+          case '"':
+            out.push_back('"');
+            index++;
+            break;
+          case '\\':
+            out.push_back('\\');
+            index++;
+            break;
+          case '\n':
+            index++;
+            break;
+          case '\r':
+            if (lookahead(1) == '\n') {
+              index++;
+            }
+            index++;
+            break;
+          default:
+            std::unreachable();
+        }
+        break;
+      default:
+        out.push_back(lookahead());
+        index++;
+        break;
+    }
+  }
+}
+
+}  // namespace
 
 template <typename F>
 auto FnScope::with_temps(F&& f) -> std::invoke_result_t<F> {
@@ -37,6 +103,9 @@ auto FnScope::reg_alloc(Span span) -> CompileResult<U8> {
 }
 
 auto FnScope::extend_symbol(Str name, U8 reg) -> void {
+  if (name == "_") {
+    return;
+  }
   locals.emplace_back(name, reg);
 }
 
@@ -105,7 +174,7 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
         return scope.proto.write_iabx(OpCode::LoadK, dest, kidx, span);
       },
       [&](const Expr::String&) -> CompileResult<Unit> {
-        auto kidx = unwrap(crate.push_const(String{ text(expr) }, span));
+        auto kidx = unwrap(crate.push_const(unescape_string(text(expr)), span));
         return scope.proto.write_iabx(OpCode::LoadK, dest, kidx, span);
       },
       [&](const Expr::Symbol&) -> CompileResult<Unit> {
@@ -123,6 +192,10 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
       [&](const Expr::Extern&) -> CompileResult<Unit> {
         auto kidx = unwrap(crate.push_const(String{ text(expr) }, span));
         return scope.proto.write_iabx(OpCode::LoadNative, dest, kidx, span);
+      },
+      [&](const Expr::Refcell& e) -> CompileResult<Unit> {
+        unwrap(generate_expr(scope, e.expr, dest));
+        return scope.proto.write_iabc(OpCode::NewRefcell, dest, dest, 0x00, span);
       },
       [&](const Expr::Infix& e) -> CompileResult<Unit> {
         auto regular = [&](OpCode op, bool swap = false) -> CompileResult<Unit> {
@@ -216,26 +289,26 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
 
         auto generate_arms = [&](std::optional<U8> subj = std::nullopt) -> CompileResult<Unit> {
           for (auto arm : arms | std::views::chunk(2)) {
-            auto cond = arm[0];
-            auto body = arm[1];
+            auto lhs  = arm[0];
+            auto rhs  = arm[1];
             U8   test = dest;
 
             if (subj) {
               unwrap(scope.with_temps([&] -> CompileResult<Unit> {
-                auto regv = unwrap(scope.reg_alloc(pool.at(cond).span));
-                unwrap(generate_expr(scope, cond, regv));
+                auto regv = unwrap(scope.reg_alloc(pool.at(lhs).span));
+                unwrap(generate_expr(scope, lhs, regv));
                 test = regv;
-                return scope.proto.write_iabc(OpCode::Eql, regv, *subj, regv, pool.at(cond).span);
+                return scope.proto.write_iabc(OpCode::Eql, regv, *subj, regv, pool.at(lhs).span);
               }));
             }
             else {
-              unwrap(generate_expr(scope, cond, dest));
+              unwrap(generate_expr(scope, lhs, dest));
             }
 
-            auto next_jump = scope.proto.write_jump(OpCode::Jif, test, pool.at(cond).span);
-            unwrap(generate_expr(scope, body, dest, tail));
-            jump_list.push_back(scope.proto.write_jump(OpCode::Jmp, 0x00, pool.at(body).span));
-            unwrap(scope.proto.patch_jump(next_jump, pool.at(cond).span));
+            auto next_jump = scope.proto.write_jump(OpCode::Jif, test, pool.at(lhs).span);
+            unwrap(generate_expr(scope, rhs, dest, tail));
+            jump_list.push_back(scope.proto.write_jump(OpCode::Jmp, 0x00, pool.at(rhs).span));
+            unwrap(scope.proto.patch_jump(next_jump, pool.at(lhs).span));
           }
 
           switch (e.fallback) {
@@ -335,20 +408,14 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
           unwrap(generate_expr(scope, e.target, dest));
           auto regr = unwrap(scope.reg_alloc(pool.at(e.index).span));
           unwrap(generate_expr(scope, e.index, regr));
-          return scope.proto.write_iabc(OpCode::GetIndex, dest, dest, regr, span);
+          return scope.proto.write_iabc(OpCode::GetIndex, dest, regr, 0x00, span);
         });
       },
       [&](const Expr::Field& e) -> CompileResult<Unit> {
         auto kidx = unwrap(crate.push_const(String{ text(e.name) }, pool.at(e.name).span));
         return scope.with_temps([&] -> CompileResult<Unit> {
           unwrap(generate_expr(scope, e.target, dest));
-          if (kidx <= std::numeric_limits<U8>::max()) {
-            return scope.proto.write_iabc(OpCode::GetField, dest, dest, static_cast<U8>(kidx), span);
-          }
-
-          auto regr = unwrap(scope.reg_alloc(pool.at(e.name).span));
-          scope.proto.write_iabx(OpCode::LoadK, regr, kidx, pool.at(e.name).span);
-          return scope.proto.write_iabc(OpCode::GetIndex, dest, dest, regr, span);
+          return scope.proto.write_iabx(OpCode::GetField, dest, kidx, span);
         });
       },
       [&](const Expr::Sequence& e) -> CompileResult<Unit> {
@@ -410,6 +477,9 @@ auto CodeGenerator::generate_func(FnScope& scope, const Expr::Function& func, St
 
   for (auto [idx, param] : std::views::enumerate(params)) {
     auto param_name = text(param);
+    if (param_name == "_") {
+      continue;
+    }
     if (std::ranges::contains(inner.locals, param_name, &FnScope::Local::name)) [[unlikely]] {
       return CompileErr({ std::format("duplicate parameter '{}'", param_name), pool.at(param).span });
     }
@@ -461,6 +531,41 @@ auto CodeGenerator::generate_stmt(FnScope& scope, StmtIdx stmt, U8 dest, bool ta
           expr_type
         );
       },
+      [&](const Stmt::DefineDestruct& s) -> CompileResult<Unit> {
+        auto name_list = pool.at(s.name_list);
+        if (name_list.size() > std::numeric_limits<U8>::max()) [[unlikely]] {
+          return CompileErr({ "too many variables", span });
+        }
+        auto kfst = unwrap(crate.push_const(String{ "fst" }, span));
+        auto ksnd = unwrap(crate.push_const(String{ "snd" }, span));
+        auto temp = unwrap(scope.reg_alloc(span));
+        unwrap(scope.with_temps([&] { return generate_expr(scope, s.expr, temp); }));
+
+        for (Usize i = 0; i < name_list.size() - 1; i++) {
+          auto name = text(name_list[i]);
+          auto regn = unwrap(scope.reg_alloc(span));
+
+          scope.proto.write_iabc(OpCode::Mov, regn, temp, 0x00, span);
+          scope.proto.write_iabx(OpCode::GetField, regn, kfst, span);
+          if (i != name_list.size() - 2) {
+            scope.proto.write_iabx(OpCode::GetField, temp, ksnd, span);
+          }
+          scope.extend_symbol(name, regn);
+        }
+        scope.proto.write_iabx(OpCode::GetField, temp, ksnd, span);
+        scope.extend_symbol(text(name_list.back()), temp);
+
+        return Unit{};
+      },
+      [&](const Stmt::Assign& s) -> CompileResult<Unit> {
+        return scope.with_temps([&] -> CompileResult<Unit> {
+          auto target = unwrap(scope.reg_alloc(pool.at(s.target).span));
+          unwrap(generate_expr(scope, s.target, target));
+          auto val = unwrap(scope.reg_alloc(pool.at(s.expr).span));
+          unwrap(generate_expr(scope, s.expr, val));
+          return scope.proto.write_iabc(OpCode::SetRefcell, target, val, 0x00, span);
+        });
+      },
     },
     type
   );
@@ -478,11 +583,18 @@ auto CodeGenerator::generate_stmt_list(FnScope& scope, StmtExt stmt_list, U8 des
 
   auto last = list.back();
   unwrap(generate_stmt(scope, last, dest, tail));
-  if (auto [type, span] = pool.at(last); std::holds_alternative<Stmt::Define>(type)) {
-    return scope.proto.write_iabc(OpCode::LoadNull, dest, 0x00, 0x00, span);
-  }
-
-  return Unit{};
+  auto [type, last_span] = pool.at(last);
+  return std::visit(
+    Overload{
+      [&](const Stmt::Expr&) -> CompileResult<Unit> {  //>
+        return Unit{};
+      },
+      [&](const auto&) -> CompileResult<Unit> {  //>
+        return scope.proto.write_iabc(OpCode::LoadNull, dest, 0x00, 0x00, last_span);
+      },
+    },
+    type
+  );
 }
 
 auto CodeGenerator::generate() -> CompileResult<CrateBuilder> {

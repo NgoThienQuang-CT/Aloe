@@ -35,7 +35,7 @@ auto Value::operator==(const Value& other) const -> bool {
       return as.integer == other.as.integer;
     case ValueType::Boolean:
       return as.boolean == other.as.boolean;
-    case ValueType::Cell:
+    case ValueType::Refcell:
     case ValueType::String:
     case ValueType::Native:
     case ValueType::Closure:
@@ -79,7 +79,7 @@ auto Value::hash() const -> U32 {
       return hash_int(static_cast<U64>(as_integer()));
     case ValueType::Boolean:
       return hash_mix(as_bool() ? 2 : 1);
-    case ValueType::Cell:
+    case ValueType::Refcell:
       return hash_int(std::bit_cast<U64>(as.object));
     case ValueType::Pair: {
       const auto* pair = as_object<ObjectPair>();
@@ -160,8 +160,8 @@ auto Value::type_name() const -> const char* {
       return "integer";
     case ValueType::Boolean:
       return "boolean";
-    case ValueType::Cell:
-      return "cell";
+    case ValueType::Refcell:
+      return "refcell";
     case ValueType::Pair:
       return "pair";
     case ValueType::Vector:
@@ -190,8 +190,8 @@ auto Value::to_string() const -> String {
       return std::format("{}", as_integer());
     case ValueType::Boolean:
       return std::format("{}", as_bool());
-    case ValueType::Cell:
-      return "<cell>";
+    case ValueType::Refcell:
+      return "<refcell>";
     case ValueType::Pair: {
       const auto* pair = as_object<ObjectPair>();
       return std::format("({}, {})", pair->fst.to_string(), pair->snd.to_string());
@@ -230,16 +230,16 @@ auto Value::to_string() const -> String {
   }
 }
 
-auto ObjectCell::create(Memory* mem, Value val) -> ObjectCell* {
-  auto* cell = mem->acquire<ObjectCell>();
+auto ObjectRefcell::create(Memory* mem, Value val) -> ObjectRefcell* {
+  auto* refcell = mem->acquire<ObjectRefcell>();
 
-  cell->obj = { .type = Object::Type::Cell };
-  cell->val = val;
+  refcell->obj = { .type = Object::Type::Refcell };
+  refcell->val = val;
 
-  return cell;
+  return refcell;
 }
 
-auto ObjectCell::destroy([[maybe_unused]] Memory* mem) -> ObjectCell* {
+auto ObjectRefcell::destroy([[maybe_unused]] Memory* mem) -> ObjectRefcell* {
   return this;
 }
 

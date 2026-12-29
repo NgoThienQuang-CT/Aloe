@@ -76,7 +76,7 @@ struct Vm {
   ~Vm();
 
   [[nodiscard]] auto load(Crate&& crate) -> RuntimeResult<Value>;
-  [[nodiscard]] auto call(Value callee, std::span<const Value> args) -> RuntimeResult<Value>;
+  [[nodiscard]] auto call(Value func, std::span<const Value> args) -> RuntimeResult<Value>;
   [[nodiscard]] auto execute() -> RuntimeResult<Value>;
 
   auto               define_native(Str name, U8 arity, NativeFn&& function) -> void;

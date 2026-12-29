@@ -1,4 +1,0 @@
-// expect: 30
-let pair = |a, b, cb| cb(a, b)
-with x, y <- pair(10, 20)
-x + y

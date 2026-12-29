@@ -1,2 +1,0 @@
-// expect error: expected assert message to be string, got integer
-@assert(true, 42)

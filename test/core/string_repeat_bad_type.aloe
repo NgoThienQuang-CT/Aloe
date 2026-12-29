@@ -1,2 +1,0 @@
-// expect error: type error
-@stringRepeat(1, 2)

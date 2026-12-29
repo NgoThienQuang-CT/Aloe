@@ -1,2 +1,0 @@
-// expect: true
-@stringSlice("hello", 2, 2) == ""

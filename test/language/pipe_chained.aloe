@@ -1,4 +1,0 @@
-// expect: 25
-let add = |a, b| a + b
-let sq = |x| x * x
-2 |> add(3) |> sq

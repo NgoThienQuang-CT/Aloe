@@ -1,15 +1,19 @@
-#include "aloe_core.h"
-
 #include <array>
 #include <cctype>
 #include <charconv>
 #include <chrono>
 #include <cmath>
 #include <format>
+#include <limits>
+#include <numbers>
 #include <print>
+#include <random>
 #include <ranges>
 #include <system_error>
 
+#include "aloe_compiler.h"
+#include "aloe_core.h"
+#include "aloe_parser.h"
 #include "aloe_vm.h"
 
 #define aloefn(name) auto native_##name([[maybe_unused]] Vm* vm, [[maybe_unused]] std::span<const Value> args) -> RuntimeResult<Value>
@@ -68,6 +72,55 @@ aloefn(clock) {
   return Value::from(std::chrono::duration<F64>(now).count());
 }
 
+constexpr char lib_vector[] = {
+#embed "../std/vector.aloe"
+};
+constexpr char lib_string[] = {
+#embed "../std/string.aloe"
+};
+constexpr char lib_hash[] = {
+#embed "../std/hash.aloe"
+};
+constexpr char lib_math[] = {
+#embed "../std/math.aloe"
+};
+constexpr char lib_option[] = {
+#embed "../std/option.aloe"
+};
+constexpr char lib_result[] = {
+#embed "../std/result.aloe"
+};
+
+constexpr struct {
+  Str name;
+  Str source;
+} libraries[] = {
+  {
+    .name   = "vector",
+    .source = { lib_vector, sizeof(lib_vector) },
+  },
+  {
+    .name   = "string",
+    .source = { lib_string, sizeof(lib_string) },
+  },
+  {
+    .name   = "hash",
+    .source = { lib_hash, sizeof(lib_hash) },
+  },
+  {
+    .name   = "math",
+    .source = { lib_math, sizeof(lib_math) },
+  },
+  {
+    .name   = "option",
+    .source = { lib_option, sizeof(lib_option) },
+  },
+  {
+    .name   = "result",
+    .source = { lib_result, sizeof(lib_result) },
+  },
+};
+
 aloefn(require) {
   unwrap(check(args, ValueType::String));
 
@@ -77,7 +130,15 @@ aloefn(require) {
     return cached->shared;
   }
 
-  auto result = vm->compile(vm, path);
+  auto result = [&] {
+    for (const auto& lib : libraries) {
+      if (lib.name == path) {
+        auto src = Source{ path, String{ lib.source } };
+        return compile(vm, src).transform_error([&](const auto& err) { return report(src, err.first, err.second); });
+      }
+    }
+    return vm->compile(vm, path);
+  }();
   if (!result) {
     return RuntimeErr(std::move(result).error());
   }
@@ -286,23 +347,23 @@ aloefn(stringJoin) {
   return Value::from(vm->gc.intern(out));
 }
 
-aloefn(cellNew) {
-  return Value::from(vm->gc.create<ObjectCell>(args[0]));
+aloefn(refcellNew) {
+  return Value::from(vm->gc.create<ObjectRefcell>(args[0]));
 }
 
-aloefn(cellGet) {
-  unwrap(check(args, ValueType::Cell));
-  return args[0].as_object<ObjectCell>()->val;
+aloefn(refcellGet) {
+  unwrap(check(args, ValueType::Refcell));
+  return args[0].as_object<ObjectRefcell>()->val;
 }
 
-aloefn(cellSet) {
-  unwrap(check(args[0].type == ValueType::Cell, "type error: expected cell, got {}", args[0].type_name()));
-  return std::exchange(args[0].as_object<ObjectCell>()->val, args[1]);
+aloefn(refcellSet) {
+  unwrap(check(args[0].type == ValueType::Refcell, "type error: expected refcell, got {}", args[0].type_name()));
+  return std::exchange(args[0].as_object<ObjectRefcell>()->val, args[1]);
 }
 
-aloefn(cellSwap) {
-  unwrap(check(args, ValueType::Cell, ValueType::Cell));
-  std::swap(args[0].as_object<ObjectCell>()->val, args[1].as_object<ObjectCell>()->val);
+aloefn(refcellSwap) {
+  unwrap(check(args, ValueType::Refcell, ValueType::Refcell));
+  std::swap(args[0].as_object<ObjectRefcell>()->val, args[1].as_object<ObjectRefcell>()->val);
   return Value::null();
 }
 
@@ -318,6 +379,12 @@ aloefn(pairFst) {
 aloefn(pairSnd) {
   unwrap(check(args, ValueType::Pair));
   return args[0].as_object<ObjectPair>()->snd;
+}
+
+aloefn(pairSwap) {
+  unwrap(check(args, ValueType::Pair));
+  const auto* pair = args[0].as_object<ObjectPair>();
+  return Value::from(vm->gc.create<ObjectPair>(pair->snd, pair->fst));
 }
 
 aloefn(vectorPush) {
@@ -355,6 +422,14 @@ aloefn(hashRemove) {
 }
 
 aloefn(hashLookup) {
+  unwrap(check(args[0].type == ValueType::Hash, "type error: expected hash, got {}", args[0].type_name()));
+  if (auto res = args[0].as_object<ObjectHash>()->lookup(args[1]); res) {
+    return Value::from(vm->gc.create<ObjectPair>(Value::from(vm->gc.intern("some")), *res));
+  }
+  return Value::null();
+}
+
+aloefn(hashMember) {
   unwrap(check(args[0].type == ValueType::Hash, "type error: expected hash, got {}", args[0].type_name()));
   return Value::from(args[0].as_object<ObjectHash>()->lookup(args[1]).has_value());
 }
@@ -479,6 +554,176 @@ aloefn(toHash) {
   }
 }
 
+aloefn(abs) {
+  switch (args[0].type) {
+    case ValueType::Integer: {
+      auto val = args[0].as_integer();
+      unwrap(check(val != std::numeric_limits<I64>::min(), "arithmetic error: integer overflow"));
+      return Value::from(val < 0 ? -val : val);
+    }
+    case ValueType::Real:
+      return Value::from(std::fabs(args[0].as_numeric()));
+    default:
+      return RuntimeErr(std::format("type error: expected number, got {}", args[0].type_name()));
+  }
+}
+
+aloefn(min) {
+  unwrap(check(
+    args[0].is_numeric() and args[1].is_numeric(), "type error: expected numbers, got ({}, {})", args[0].type_name(), args[1].type_name()
+  ));
+  if (args[0].type == ValueType::Integer and args[1].type == ValueType::Integer) {
+    return args[0].as_integer() <= args[1].as_integer() ? args[0] : args[1];
+  }
+  return args[0].as_numeric() <= args[1].as_numeric() ? args[0] : args[1];
+}
+
+aloefn(max) {
+  unwrap(check(
+    args[0].is_numeric() and args[1].is_numeric(), "type error: expected numbers, got ({}, {})", args[0].type_name(), args[1].type_name()
+  ));
+  if (args[0].type == ValueType::Integer and args[1].type == ValueType::Integer) {
+    return args[0].as_integer() >= args[1].as_integer() ? args[0] : args[1];
+  }
+  return args[0].as_numeric() >= args[1].as_numeric() ? args[0] : args[1];
+}
+
+aloefn(pi) {
+  return Value::from(std::numbers::pi);
+}
+
+aloefn(e) {
+  return Value::from(std::numbers::e);
+}
+
+aloefn(minInt) {
+  return Value::from(std::numeric_limits<I64>::min());
+}
+
+aloefn(maxInt) {
+  return Value::from(std::numeric_limits<I64>::max());
+}
+
+aloefn(floor) {
+  switch (args[0].type) {
+    case ValueType::Integer:
+      return args[0];
+    case ValueType::Real:
+      return Value::from(std::floor(args[0].as_real()));
+    default:
+      return RuntimeErr(std::format("type error: expected number, got {}", args[0].type_name()));
+  }
+}
+
+aloefn(ceil) {
+  switch (args[0].type) {
+    case ValueType::Integer:
+      return args[0];
+    case ValueType::Real:
+      return Value::from(std::ceil(args[0].as_real()));
+    default:
+      return RuntimeErr(std::format("type error: expected number, got {}", args[0].type_name()));
+  }
+}
+
+aloefn(pow) {
+  unwrap(check(
+    args[0].is_numeric() and args[1].is_numeric(), "type error: expected numbers, got ({}, {})", args[0].type_name(), args[1].type_name()
+  ));
+  auto result = static_cast<F64>(std::pow(args[0].as_numeric(), args[1].as_numeric()));
+  unwrap(check(!std::isnan(result), "arithmetic error: not a number result"));
+  unwrap(check(!std::isinf(result), "arithmetic error: numeric overflow"));
+  return Value::from(result);
+}
+
+aloefn(sqrt) {
+  unwrap(check(args[0].is_numeric(), "type error: expected number, got {}", args[0].type_name()));
+  auto val = args[0].as_numeric();
+  unwrap(check(val >= 0.0, "arithmetic error: square root of negative number"));
+  return Value::from(static_cast<F64>(std::sqrt(val)));
+}
+
+aloefn(log) {
+  unwrap(check(args[0].is_numeric(), "type error: expected number, got {}", args[0].type_name()));
+  auto val = args[0].as_numeric();
+  unwrap(check(val > 0.0, "arithmetic error: natural logarithm of non-positive number"));
+  return Value::from(static_cast<F64>(std::log(val)));
+}
+
+aloefn(log10) {
+  unwrap(check(args[0].is_numeric(), "type error: expected number, got {}", args[0].type_name()));
+  auto val = args[0].as_numeric();
+  unwrap(check(val > 0.0, "arithmetic error: common logarithm of non-positive number"));
+  return Value::from(static_cast<F64>(std::log10(val)));
+}
+
+aloefn(rand) {
+  static auto rng  = std::mt19937_64{ std::random_device{}() };
+  static auto dist = std::uniform_real_distribution<F64>{ 0.0, 1.0 };
+  return Value::from(dist(rng));
+}
+
+aloefn(ast) {
+  unwrap(check(args, ValueType::String));
+  auto source = Source{ "<ast>", String{ args[0].as_object<ObjectString>()->data } };
+  auto syntax =                        //>
+    Parser::init(source)               //>
+      .and_then([](Parser&& parser) {  //>
+        return parser.parse();
+      })
+      .transform_error([&](const auto& err) {
+        const auto& [message, span] = err;
+        return report(source, message, span, false);
+      });
+
+  if (!syntax) {
+    return RuntimeErr(std::move(syntax).error());
+  }
+
+  return Value::from(vm->gc.intern(Syntax::render(*syntax, source)));
+}
+
+aloefn(try) {
+  unwrap(check(
+    args[0].type == ValueType::Closure or args[0].type == ValueType::Native, "type error: expected function, got {}", args[0].type_name()
+  ));
+
+  auto checkpoint = vm->next_frame;  //> to skip the call error into stack trace
+  auto result     = vm->call(args[0], {});
+  if (result) {
+    return Value::from(vm->gc.create<ObjectPair>(Value::from(vm->gc.intern("ok")), *result));
+  }
+
+  vm->next_frame = checkpoint;
+  return Value::from(vm->gc.create<ObjectPair>(Value::from(vm->gc.intern("err")), Value::from(vm->gc.intern(result.error()))));
+}
+
+aloefn(compile) {
+  unwrap(check(args, ValueType::String));
+
+  auto source = Source{ String{ "<compile>" }, String{ args[0].as_object<ObjectString>()->data } };
+  auto result = compile(vm, source);
+  if (!result) {
+    return RuntimeErr(report(source, result.error().first, result.error().second, false));
+  }
+
+  auto* crate = vm->cargo.push(std::move(*result));
+  return Value::from(vm->gc.create<ObjectClosure>(&crate->protos[0]));
+}
+
+aloefn(eval) {
+  unwrap(check(args, ValueType::String));
+
+  auto source = Source{ String{ "<eval>" }, String{ args[0].as_object<ObjectString>()->data } };
+  auto result = compile(vm, source);
+  if (!result) {
+    return RuntimeErr(report(source, result.error().first, result.error().second, false));
+  }
+
+  auto* crate = vm->cargo.push(std::move(*result));
+  return vm->call(Value::from(vm->gc.create<ObjectClosure>(&crate->protos[0])), {});
+}
+
 }  // namespace
 
 auto core_initialize(Vm* vm) -> void {
@@ -502,19 +747,21 @@ auto core_initialize(Vm* vm) -> void {
   define(2, stringCharAt);
   define(2, stringSplit);
   define(2, stringJoin);
-  define(1, cellNew);
-  define(1, cellGet);
-  define(2, cellSet);
-  define(2, cellSwap);
+  define(1, refcellNew);
+  define(1, refcellGet);
+  define(2, refcellSet);
+  define(2, refcellSwap);
   define(2, pairNew);
   define(1, pairFst);
   define(1, pairSnd);
+  define(1, pairSwap);
   define(2, vectorPush);
   define(1, vectorPop);
   define(3, vectorSet);
   define(3, hashInsert);
   define(2, hashRemove);
   define(2, hashLookup);
+  define(2, hashMember);
   define(1, hashKeys);
   define(1, type);
   define(1, length);
@@ -523,6 +770,24 @@ auto core_initialize(Vm* vm) -> void {
   define(1, toReal);
   define(1, toVector);
   define(1, toHash);
+  define(1, abs);
+  define(2, min);
+  define(2, max);
+  define(0, pi);
+  define(0, e);
+  define(0, minInt);
+  define(0, maxInt);
+  define(1, floor);
+  define(1, ceil);
+  define(2, pow);
+  define(1, sqrt);
+  define(1, log);
+  define(1, log10);
+  define(0, rand);
+  define(1, ast);
+  define(1, try);
+  define(1, compile);
+  define(1, eval);
 }
 
 }  // namespace aloe::internal

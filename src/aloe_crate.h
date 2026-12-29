@@ -28,7 +28,7 @@ class Cargo {
  public:
   auto deinit(Memory* mem) -> void;
 
-  auto push(Crate&& new_crate) -> Crate*;
+  auto push(Crate&& new_crate, bool should_cache = true) -> Crate*;
   auto find(const String& path) -> Crate*;
 
   [[nodiscard]] auto begin() const -> std::deque<Crate>::const_iterator;

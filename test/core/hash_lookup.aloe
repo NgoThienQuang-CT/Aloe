@@ -1,3 +1,0 @@
-// expect: true
-let h = #{ a: null, b: 1 }
-@hashLookup(h, "a") and @hashLookup(h, "b") and !@hashLookup(h, "c")

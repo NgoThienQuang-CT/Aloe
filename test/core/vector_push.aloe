@@ -1,4 +1,0 @@
-// expect: true
-let v = [1, 2]
-let v2 = @vectorPush(v, 3)
-v == [1, 2] and v2 == [1, 2, 3] and @vectorPush([], 1) == [1]

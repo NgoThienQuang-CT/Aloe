@@ -45,6 +45,8 @@ auto token_lexeme(TokenType type) -> Str {
         default:
           return TokenType::Symbol;
       }
+    case 'r':
+      return check(1, "ef", TokenType::Ref);
     case 't':
       return check(1, "rue", TokenType::True);
     case 'w':
@@ -81,12 +83,14 @@ auto Lexer::init(Str text) -> Lexer {
 auto Lexer::scan() -> CompileResult<Token> {
   auto start = static_cast<U32>(index);
 
-  auto peek = [&](Usize n = 0) {
+  auto lookahead = [&](Usize n = 0) {
     return index + n >= text.size() ? '\0' : text[index + n];
   };
+
   auto make_token = [&](TokenType type) {
     return Token{ .type = type, .span = { .pos = start, .end = static_cast<U32>(index) } };
   };
+
   auto make_error = [&](String message) {
     auto end = static_cast<U32>(index);
     return CompileErr(std::pair(std::move(message), Span{ .pos = start, .end = end }));
@@ -94,7 +98,7 @@ auto Lexer::scan() -> CompileResult<Token> {
 
 lex_start:
   start = index;
-  switch (peek()) {
+  switch (lookahead()) {
     case '\0':
       if (index >= text.size())
         return make_token(TokenType::Eof);
@@ -113,17 +117,7 @@ lex_start:
     case '_':
       goto lex_sym;
     case '@':
-      switch (peek(1)) {
-        case 'A' ... 'Z':
-        case 'a' ... 'z':
-        case '_':
-          index++;
-          start = index;
-          goto lex_ext;
-        default:
-          index++;
-          return make_error("unexpected symbol");
-      }
+      goto lex_ext;
     case '0' ... '9':
       goto lex_num;
     case '#':
@@ -144,6 +138,9 @@ lex_start:
       goto lex_eql;
     case '!':
       goto lex_not;
+    case '?':
+      index++;
+      return make_token(TokenType::Question);
     case '<':
       goto lex_lss;
     case '>':
@@ -157,17 +154,7 @@ lex_start:
       index++;
       return make_token(TokenType::Comma);
     case ':':
-      switch (peek(1)) {
-        case 'A' ... 'Z':
-        case 'a' ... 'z':
-        case '_':
-          index++;
-          start = index;
-          goto lex_tag;
-        default:
-          index++;
-          return make_token(TokenType::Colon);
-      }
+      goto lex_colon;
     case ';':
       index++;
       return make_token(TokenType::Semicolon);
@@ -195,103 +182,136 @@ lex_start:
   }
 lex_str:
   index++;
-  switch (peek()) {
-    case '\0':
-    case '\n':
-      return make_error("unterminated string");
-    case '\\':
-      index++;
-      switch (peek()) {
-        case 'n':
-        case 'r':
-        case 't':
-        case '"':
-        case '\\':
-        case '\n':
-          goto lex_str;
-        case '\r':
-          switch (peek(1)) {
-            case '\n':
+  for (;;) {
+    switch (lookahead()) {
+      case '\0':
+      case '\n':
+        return make_error("unterminated string");
+      case '\\':
+        index++;
+        switch (lookahead()) {
+          case 'n':
+          case 'r':
+          case 't':
+          case '"':
+          case '\\':
+          case '\n':
+            index++;
+            break;
+          case '\r':
+            if (lookahead(1) == '\n') {
               index++;
-            default:
-              goto lex_str;
-          }
-        case '\0':
-          return make_error("unterminated string");
-        default:
-          return make_error("unknown escape sequence");
-      }
-    case '"':
-      index++;
-      return ({
-        auto result = make_token(TokenType::String);
-        result.span.pos += 1;
-        result.span.end -= 1;
-        result;
-      });
-    default:
-      goto lex_str;
+            }
+            index++;
+            break;
+          case '\0':
+            return make_error("unterminated string");
+          default:
+            return make_error("unknown escape sequence");
+        }
+        break;
+      case '"':
+        index++;
+        return ({
+          auto result = make_token(TokenType::String);
+          result.span.pos += 1;
+          result.span.end -= 1;
+          result;
+        });
+      default:
+        index++;
+        break;
+    }
+  }
+lex_str2:
+  index++;
+  for (;;) {
+    switch (lookahead()) {
+      case 'A' ... 'Z':
+      case 'a' ... 'z':
+      case '0' ... '9':
+      case '_':
+        index++;
+        break;
+      default:
+        return make_token(TokenType::String);
+    }
   }
 lex_sym:
   index++;
-  switch (peek()) {
-    case 'A' ... 'Z':
-    case 'a' ... 'z':
-    case '0' ... '9':
-    case '_':
-      goto lex_sym;
-    default:
-      return make_token(token_lookup(text.substr(start, index - start)));
+  for (;;) {
+    switch (lookahead()) {
+      case 'A' ... 'Z':
+      case 'a' ... 'z':
+      case '0' ... '9':
+      case '_':
+        index++;
+        break;
+      case '!':
+        if (lookahead(1) != '=') {
+          index++;
+        }
+        [[fallthrough]];
+      default:
+        return make_token(token_lookup(text.substr(start, index - start)));
+    }
   }
 lex_ext:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case 'A' ... 'Z':
     case 'a' ... 'z':
-    case '0' ... '9':
     case '_':
-      goto lex_ext;
+      start = index;
+      index++;
+      for (;;) {
+        switch (lookahead()) {
+          case 'A' ... 'Z':
+          case 'a' ... 'z':
+          case '0' ... '9':
+          case '_':
+            index++;
+            break;
+          default:
+            return make_token(TokenType::Extern);
+        }
+      }
     default:
-      return make_token(TokenType::Extern);
-  }
-lex_tag:
-  index++;
-  switch (peek()) {
-    case 'A' ... 'Z':
-    case 'a' ... 'z':
-    case '0' ... '9':
-    case '_':
-      goto lex_tag;
-    default:
-      return make_token(TokenType::String);
+      return make_error("unexpected symbol");
   }
 lex_num:
   index++;
-  switch (peek()) {
-    case '0' ... '9':
-      goto lex_num;
-    case '.':
-      switch (peek(1)) {
-        case '0' ... '9':
-          index++;
-          goto lex_num_fraction;
-        default:
-          return make_token(TokenType::Integer);
-      }
-    default:
-      return make_token(TokenType::Integer);
+  for (;;) {
+    switch (lookahead()) {
+      case '0' ... '9':
+        index++;
+        break;
+      case '.':
+        switch (lookahead(1)) {
+          case '0' ... '9':
+            index++;
+            goto lex_num2;
+          default:
+            return make_token(TokenType::Integer);
+        }
+      default:
+        return make_token(TokenType::Integer);
+    }
   }
-lex_num_fraction:
+lex_num2:
   index++;
-  switch (peek()) {
-    case '0' ... '9':
-      goto lex_num_fraction;
-    default:
-      return make_token(TokenType::Double);
+  for (;;) {
+    switch (lookahead()) {
+      case '0' ... '9':
+        index++;
+        break;
+      default:
+        return make_token(TokenType::Double);
+    }
   }
 lex_bar:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '>':
       index++;
       return make_token(TokenType::Pipeline);
@@ -300,7 +320,7 @@ lex_bar:
   }
 lex_add:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '+':
       index++;
       return make_token(TokenType::Concat);
@@ -309,7 +329,7 @@ lex_add:
   }
 lex_sub:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '>':
       index++;
       return make_token(TokenType::Rarrow);
@@ -318,7 +338,7 @@ lex_sub:
   }
 lex_eql:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '=':
       index++;
       return make_token(TokenType::Deq);
@@ -327,16 +347,30 @@ lex_eql:
   }
 lex_not:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '=':
       index++;
       return make_token(TokenType::Neq);
     default:
       return make_token(TokenType::Not);
   }
+lex_colon:
+  index++;
+  switch (lookahead()) {
+    case 'A' ... 'Z':
+    case 'a' ... 'z':
+    case '_':
+      start = index;
+      goto lex_str2;
+    case '=':
+      index++;
+      return make_token(TokenType::Walrus);
+    default:
+      return make_token(TokenType::Colon);
+  }
 lex_lss:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '=':
       index++;
       return make_token(TokenType::Leq);
@@ -348,7 +382,7 @@ lex_lss:
   }
 lex_gtr:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '=':
       index++;
       return make_token(TokenType::Geq);
@@ -357,31 +391,34 @@ lex_gtr:
   }
 lex_div:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '/':
       goto lex_comment;
     default:
       return make_token(TokenType::Div);
   }
+lex_comment:
+  index++;
+  for (;;) {
+    switch (lookahead()) {
+      case '\0':
+        return make_token(TokenType::Eof);
+      case '\n':
+        index++;
+        goto lex_start;
+      default:
+        index++;
+        break;
+    }
+  }
 lex_hash:
   index++;
-  switch (peek()) {
+  switch (lookahead()) {
     case '{':
       index++;
       return make_token(TokenType::HashLcurly);
     default:
       return make_error("unexpected symbol");
-  }
-lex_comment:
-  index++;
-  switch (peek()) {
-    case '\0':
-      return make_token(TokenType::Eof);
-    case '\n':
-      index++;
-      goto lex_start;
-    default:
-      goto lex_comment;
   }
 }
 
@@ -401,7 +438,8 @@ auto Lexer::can_insert_semi_after(Token token) -> bool {
     TokenType::False,
     TokenType::Rparen,
     TokenType::Rcurly,
-    TokenType::Rbrack
+    TokenType::Rbrack,
+    TokenType::Question
   );
 }
 

@@ -1,2 +1,0 @@
-// expect error: assertion failed: was null
-@assert(null, "was null")

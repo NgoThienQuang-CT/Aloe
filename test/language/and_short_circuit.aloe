@@ -1,3 +1,0 @@
-// expect: false
-let hit = |tag| { @test_print(tag); tag }
-false and hit("should_not_run")

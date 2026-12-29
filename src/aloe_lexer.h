@@ -12,6 +12,7 @@ namespace aloe::internal {
   X(Dot,       ".")      \
   X(Comma,     ",")      \
   X(Colon,     ":")      \
+  X(Walrus,    ":=")     \
   X(Semicolon, ";")      \
   X(Lparen,    "(")      \
   X(Rparen,    ")")      \
@@ -26,6 +27,7 @@ namespace aloe::internal {
   X(Div,       "/")      \
   X(Mod,       "%")      \
   X(Not,       "!")      \
+  X(Question,  "?")      \
   X(Eql,       "=")      \
   X(Deq,       "==")     \
   X(Neq,       "!=")     \
@@ -45,6 +47,7 @@ namespace aloe::internal {
   X(False,     "false")  \
   X(If,        "if")     \
   X(Let,       "let")    \
+  X(Ref,       "ref")    \
   X(Null,      "null")   \
   X(Or,        "or")     \
   X(Orelse,    "orelse") \

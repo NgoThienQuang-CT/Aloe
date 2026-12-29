@@ -75,27 +75,6 @@ class Memory {
 };
 
 template <typename T>
-struct Allocator {
-  using value_type = T;
-
-  Allocator(Memory* mem) noexcept;
-
-  template <typename U>
-  Allocator(const Allocator<U>& other) noexcept;
-
-  [[nodiscard]] auto allocate(Usize count) -> T*;
-  auto               deallocate(T* ptr, Usize count) noexcept -> void;
-
-  template <typename U>
-  auto operator==(const Allocator<U>& other) const noexcept -> bool;
-
-  Memory* mem = nullptr;
-};
-
-template <typename T>
-using array = std::vector<T, Allocator<T>>;
-
-template <typename T>
   requires std::is_trivially_copyable_v<T>
 Slice<T>::operator Str() const
   requires std::same_as<std::remove_const_t<T>, char>
@@ -271,32 +250,6 @@ auto Memory::release(T* ptr) -> void {
     }
     reallocate(ptr, sizeof(T), 0);
   }
-}
-
-template <typename T>
-Allocator<T>::Allocator(Memory* mem) noexcept : mem(mem) {}
-
-template <typename T>
-template <typename U>
-Allocator<T>::Allocator(const Allocator<U>& other) noexcept : mem(other.mem) {}
-
-template <typename T>
-auto Allocator<T>::allocate(Usize count) -> T* {
-  if (count > std::numeric_limits<Usize>::max() / sizeof(T)) {
-    std::abort();
-  }
-  return static_cast<T*>(mem->reallocate(nullptr, 0, count * sizeof(T)));
-}
-
-template <typename T>
-auto Allocator<T>::deallocate(T* ptr, Usize count) noexcept -> void {
-  mem->reallocate(ptr, count * sizeof(T), 0);
-}
-
-template <typename T>
-template <typename U>
-auto Allocator<T>::operator==(const Allocator<U>& other) const noexcept -> bool {
-  return mem == other.mem;
 }
 
 }  // namespace aloe::internal

@@ -1,2 +1,0 @@
-// expect error: index error
-@stringCharAt("aloe", 4)

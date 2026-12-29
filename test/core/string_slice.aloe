@@ -1,2 +1,0 @@
-// expect: ell
-@stringSlice("hello", 1, 4)

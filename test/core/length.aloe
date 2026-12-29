@@ -1,2 +1,0 @@
-// expect: true
-@length("aloe") == 4 and @length("") == 0 and @length([1, 2, 3]) == 3 and @length([]) == 0 and @length(#{ a: 1, b: 2 }) == 2 and @length(#{}) == 0

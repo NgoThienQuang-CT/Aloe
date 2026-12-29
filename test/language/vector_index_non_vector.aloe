@@ -1,2 +1,0 @@
-// expect error: cannot index value of type
-42[0]

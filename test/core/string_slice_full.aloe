@@ -1,2 +1,0 @@
-// expect: hello
-@stringSlice("hello", 0, 5)

@@ -1,6 +1,0 @@
-// expect: two
-case 2 {
-  when 1 -> "one"
-  when 2 -> "two"
-  else -> "other"
-}

@@ -1,2 +1,0 @@
-// expect: yes
-if true { "yes" } else { "no" }

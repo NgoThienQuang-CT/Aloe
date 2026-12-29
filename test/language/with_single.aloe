@@ -1,4 +1,0 @@
-// expect: 15
-let apply = |x, cb| cb(x)
-with n <- apply(10)
-n + 5

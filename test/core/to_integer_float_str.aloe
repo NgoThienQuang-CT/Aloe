@@ -1,2 +1,0 @@
-// expect error: value error
-@toInteger("12.5")

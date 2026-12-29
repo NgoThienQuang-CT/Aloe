@@ -1,2 +1,0 @@
-// expect error: operator '++' is not supported
-[1, 2] ++ "a"

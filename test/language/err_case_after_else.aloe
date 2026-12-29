@@ -1,5 +1,0 @@
-// expect error: unexpected 'when' after 'else' in case
-case 1 {
-  else -> 1
-  when 2 -> 2
-}

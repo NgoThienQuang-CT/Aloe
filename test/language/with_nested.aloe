@@ -1,6 +1,0 @@
-// expect: 6
-let give = |x, cb| cb(x)
-with a <- give(1)
-with b <- give(2)
-with c <- give(3)
-a + b + c

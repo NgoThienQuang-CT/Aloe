@@ -1,4 +1,0 @@
-// expect: true
-let t1 = @clock()
-let t2 = @clock()
-t2 >= t1

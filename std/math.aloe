@@ -1,0 +1,44 @@
+let pi     = @pi()
+let e      = @e()
+let minInt = @minInt()
+let maxInt = @maxInt()
+
+def toInt(n) -> @toInteger(n)
+
+def abs(x) -> @abs(x)
+
+def min(a, b) -> @min(a, b)
+
+def max(a, b) -> @max(a, b)
+
+def floor(x) -> @floor(x)
+
+def ceil(x) -> @ceil(x)
+
+def pow(base, exp) -> @pow(base, exp)
+
+def sqrt(x) -> @sqrt(x)
+
+def log(x) -> @log(x)
+
+def log10(x) -> @log10(x)
+
+def rand() -> @rand()
+
+#{
+  pi:     pi,
+  e:      e,
+  minInt: minInt,
+  maxInt: maxInt,
+  toInt:  toInt,
+  abs:    abs,
+  min:    min,
+  max:    max,
+  floor:  floor,
+  ceil:   ceil,
+  pow:    pow,
+  sqrt:   sqrt,
+  log:    log,
+  log10:  log10,
+  rand:   rand,
+}

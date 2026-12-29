@@ -1,2 +1,0 @@
-// expect error: index error
-@stringSlice("hello", 3, 2)

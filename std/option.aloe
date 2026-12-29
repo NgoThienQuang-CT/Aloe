@@ -1,0 +1,65 @@
+let none = (:none, null)
+let some = |val| (:some, val)
+
+def isSome(opt) -> opt.fst == :some
+def isNone(opt) -> opt.fst == :none
+
+def unwrap!(opt) {
+  let (tag, val) = opt
+  if tag == :some { val } else { @panic("option error: called unwrap on none") }
+}
+
+def unwrap(opt, default) {
+  let (tag, val) = opt
+  if tag == :some { val } else { default }
+}
+
+def lazyUnwrap(opt, fn) {
+  let (tag, val) = opt
+  if tag == :some { val } else { fn() }
+}
+
+def map(opt, fn) {
+  let (tag, val) = opt
+  if tag == :some { (:some, fn(val)) } else { opt }
+}
+
+def andThen(opt, fn) {
+  let (tag, val) = opt
+  if tag == :some { fn(val) } else { opt }
+}
+
+def filter(opt, pred) {
+  let (tag, val) = opt
+  if tag == :some and pred(val) { opt } else { none }
+}
+
+def orElse(opt, default) {
+  if opt.fst == :some { opt } else { default }
+}
+
+def lazyOrElse(opt, fn) {
+  if opt.fst == :some { opt } else { fn() }
+}
+
+def fromNullable(val) ->
+  if val? { (:some, val) } else { none }
+
+def toNullable(opt) -> opt.snd
+
+#{
+  none:         none,
+  some:         some,
+  isSome:       isSome,
+  isNone:       isNone,
+  unwrap!:      unwrap!,
+  unwrap:       unwrap,
+  lazyUnwrap:   lazyUnwrap,
+  map:          map,
+  andThen:      andThen,
+  filter:       filter,
+  orElse:       orElse,
+  lazyOrElse:   lazyOrElse,
+  fromNullable: fromNullable,
+  toNullable:   toNullable,
+}

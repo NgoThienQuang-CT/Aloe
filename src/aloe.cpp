@@ -1,5 +1,3 @@
-#include "aloe.h"
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -8,6 +6,7 @@
 #include <ranges>
 #include <type_traits>
 
+#include "aloe.h"
 #include "aloe_compiler.h"
 #include "aloe_vm.h"
 
@@ -54,8 +53,8 @@ auto expected_name(Type expected) -> Str {
       return "string";
     case Type::Function:
       return "function";
-    case Type::Cell:
-      return "cell";
+    case Type::Refcell:
+      return "refcell";
     case Type::Pair:
       return "pair";
     case Type::Vector:
@@ -66,9 +65,9 @@ auto expected_name(Type expected) -> Str {
 }
 
 auto arg_types(std::span<const Value> args) -> String {
-  return args                                 //>
-    | std::views::transform(value_type_name)  //>
-    | std::views::join_with(Str{ ", " })      //>
+  return args                                   //>
+    | std::views::transform(&Value::type_name)  //>
+    | std::views::join_with(Str{ ", " })        //>
     | std::ranges::to<String>();
 }
 
@@ -85,7 +84,7 @@ auto value_null() -> Value {
   return to_external_value(internal::Value::null());
 }
 
-auto value_boolean(bool val) -> Value {
+auto value_real(F64 val) -> Value {
   return to_external_value(internal::Value::from(val));
 }
 
@@ -93,47 +92,55 @@ auto value_integer(I64 val) -> Value {
   return to_external_value(internal::Value::from(val));
 }
 
-auto value_real(F64 val) -> Value {
+auto value_boolean(bool val) -> Value {
   return to_external_value(internal::Value::from(val));
 }
 
-template <>
-auto value_as<bool>(Value val) -> bool {
-  return to_internal_value(val).as_bool();
+auto Value::is(Type type) const -> bool {
+  return this->type() == type;
 }
 
-template <>
-auto value_as<I64>(Value val) -> I64 {
-  return to_internal_value(val).as_integer();
+auto Value::as_bool() const -> bool {
+  return to_internal_value(*this).as_bool();
 }
 
-template <>
-auto value_as<F64>(Value val) -> F64 {
-  return static_cast<F64>(to_internal_value(val).as_numeric());
+auto Value::as_i64() const -> I64 {
+  return to_internal_value(*this).as_integer();
 }
 
-template <>
-auto value_as<Str>(Value val) -> Str {
-  return Str{ to_internal_value(val).as_object<internal::ObjectString>()->data };
+auto Value::as_f64() const -> F64 {
+  return static_cast<F64>(to_internal_value(*this).as_numeric());
 }
 
-auto cell_get(Value val) -> Value {
-  return to_external_value(to_internal_value(val).as_object<internal::ObjectCell>()->val);
+auto Value::as_str() const -> Str {
+  return Str{ to_internal_value(*this).as_object<internal::ObjectString>()->data };
 }
 
-auto cell_set(Value cell, Value val) -> Value {
-  return to_external_value(std::exchange(to_internal_value(cell).as_object<internal::ObjectCell>()->val, to_internal_value(val)));
+auto refcell_get(Value val) -> Value {
+  return to_external_value(to_internal_value(val).as_object<internal::ObjectRefcell>()->val);
+}
+
+auto refcell_set(Value refcell, Value val) -> Value {
+  return to_external_value(std::exchange(to_internal_value(refcell).as_object<internal::ObjectRefcell>()->val, to_internal_value(val)));
+}
+
+auto pair_fst(Value pair) -> Value {
+  return to_external_value(to_internal_value(pair).as_object<internal::ObjectPair>()->fst);
+}
+
+auto pair_snd(Value pair) -> Value {
+  return to_external_value(to_internal_value(pair).as_object<internal::ObjectPair>()->snd);
 }
 
 auto vector_size(Value vec) -> U32 {
   return to_internal_value(vec).as_object<internal::ObjectVector>()->size;
 }
 
-auto vector_get(Value vec, U32 index) -> std::optional<Value> {
+auto vector_get(Value vec, U32 index) -> Option<Value> {
   return to_internal_value(vec).as_object<internal::ObjectVector>()->get(index).transform(to_external_value);
 }
 
-auto vector_set(State* state, Value vec, U32 index, Value val) -> std::optional<Value> {
+auto vector_set(State* state, Value vec, U32 index, Value val) -> Option<Value> {
   return to_internal_value(vec)
     .as_object<internal::ObjectVector>()
     ->set(&state->gc, index, to_internal_value(val))
@@ -145,7 +152,7 @@ auto vector_push(State* state, Value vec, Value val) -> Value {
   return to_external_value(internal::Value::from(res));
 }
 
-auto vector_pop(State* state, Value vec) -> std::optional<Value> {
+auto vector_pop(State* state, Value vec) -> Option<Value> {
   return to_internal_value(vec).as_object<internal::ObjectVector>()->pop(&state->gc).transform([](internal::ObjectVector* obj) {
     return to_external_value(internal::Value::from(obj));
   });
@@ -162,7 +169,7 @@ auto hash_size(Value hash) -> U32 {
   return to_internal_value(hash).as_object<internal::ObjectHash>()->size;
 }
 
-auto hash_lookup(Value hash, Value key) -> std::optional<Value> {
+auto hash_lookup(Value hash, Value key) -> Option<Value> {
   return to_internal_value(hash).as_object<internal::ObjectHash>()->lookup(to_internal_value(key)).transform(to_external_value);
 }
 
@@ -176,8 +183,8 @@ auto hash_remove(State* state, Value hash, Value key) -> Value {
   return to_external_value(internal::Value::from(res));
 }
 
-auto value_type(Value val) -> Type {
-  switch (to_internal_value(val).type) {
+auto Value::type() const -> Type {
+  switch (to_internal_value(*this).type) {
     case internal::ValueType::Null:
       return Type::Null;
     case internal::ValueType::Real:
@@ -186,45 +193,48 @@ auto value_type(Value val) -> Type {
       return Type::Integer;
     case internal::ValueType::Boolean:
       return Type::Boolean;
-    case internal::ValueType::Cell:
-      return Type::Cell;
+    case internal::ValueType::Refcell:
+      return Type::Refcell;
     case internal::ValueType::Pair:
       return Type::Pair;
     case internal::ValueType::Vector:
       return Type::Vector;
     case internal::ValueType::Hash:
       return Type::Hash;
-    case internal::ValueType::VectorNode:
-    case internal::ValueType::HashNode:
-      std::unreachable();
     case internal::ValueType::String:
       return Type::String;
     case internal::ValueType::Native:
     case internal::ValueType::Closure:
       return Type::Function;
+    case internal::ValueType::VectorNode:
+    case internal::ValueType::HashNode:
+      std::unreachable();
   }
 }
 
-auto value_type_name(Value val) -> Str {
-  return to_internal_value(val).type_name();
+auto Value::type_name() const -> Str {
+  return to_internal_value(*this).type_name();
 }
 
-auto value_to_string(Value val) -> String {
-  return to_internal_value(val).to_string();
+auto Value::to_string() const -> String {
+  return to_internal_value(*this).to_string();
 }
 
-struct Handle::Slot {
-  internal::Vm*                        vm;
+struct Handle::Impl {
+  std::weak_ptr<State>                 vm;
   std::list<internal::Value>::iterator it;
+
+  ~Impl() {
+    if (auto owner = vm.lock()) {
+      owner->gc.roots.erase(it);
+    }
+  }
 };
 
-auto Handle::SlotDestroyer::operator()(Slot* ptr) const -> void {
-  ptr->vm->gc.roots.erase(ptr->it);
-  delete ptr;
-}
+Handle::Handle() = default;
 
-Handle::Handle(State* state [[clang::lifetimebound]], Value val)
-    : slot(new Slot{ .vm = state, .it = state->gc.roots.emplace(state->gc.roots.end(), to_internal_value(val)) }) {}
+Handle::Handle(const std::shared_ptr<State>& state, Value val)
+    : impl(std::make_unique<Impl>(state, state->gc.roots.emplace(state->gc.roots.end(), to_internal_value(val)))) {}
 
 Handle::Handle(Handle&& other) noexcept = default;
 
@@ -233,61 +243,63 @@ auto Handle::operator=(Handle&& other) noexcept -> Handle& = default;
 Handle::~Handle() = default;
 
 auto Handle::reset() -> void {
-  slot.reset();
+  impl.reset();
 }
 
-auto Handle::valid() const noexcept -> bool {
-  return slot != nullptr;
+auto Handle::valid() const -> bool {
+  return impl != nullptr and !impl->vm.expired();
 }
 
-auto Handle::get() const -> Value {
-  return to_external_value(*slot->it);
+auto Handle::value() const -> Option<Value> {
+  if (!impl or !impl->vm.lock()) {
+    return None;
+  }
+  return to_external_value(*impl->it);
 }
 
-auto Vm::VmDestroyer::operator()(State* ptr) const -> void {
-  delete ptr;
-}
+Vm::Vm()
+    : state(internal::Vm::init([](internal::Vm* vm, Str path) -> internal::RuntimeResult<internal::Crate> {
+        auto source = internal::Source::open(path);
+        if (!source) {
+          return internal::RuntimeErr(std::format("error opening '{}': {}", path, source.error().message()));
+        }
 
-Vm::Vm(Ptr state) : state(std::move(state)) {}
+        return internal::compile(vm, *source).transform_error([&](const auto& err) {
+          return internal::report(*source, err.first, err.second);
+        });
+      })) {}
 
-auto Vm::create() -> Vm {
-  auto raw = internal::Vm::init([](internal::Vm* vm, Str path) -> RuntimeResult<internal::Crate> {
-    auto source = internal::Source::open(path);
-    if (!source) {
-      return RuntimeErr(std::format("error opening '{}': {}", path, source.error().message()));
-    }
+Vm::Vm(Vm&& other) noexcept = default;
 
-    return internal::compile(vm, std::move(*source));
-  });
+auto Vm::operator=(Vm&& other) noexcept -> Vm& = default;
 
-  return Vm{ Ptr{ raw.release() } };
-}
+Vm::~Vm() = default;
 
-auto Vm::destroy() -> void {
-  state.reset();
-}
-
-auto Vm::load(Str path) -> RuntimeResult<Value> {
+auto Vm::load(Str path) -> Result<Value> {
   return state->compile(state.get(), path)
     .and_then([&](internal::Crate&& crate) { return state->load(std::move(crate)); })
     .transform(to_external_value);
 }
 
-auto Vm::eval(Str source) -> RuntimeResult<Value> {
-  return internal::compile(state.get(), internal::Source{ "<eval>", String{ source } })
+auto Vm::eval(Str source) -> Result<Value> {
+  auto src = internal::Source{ "<eval>", String{ source } };
+  return internal::compile(state.get(), src)
+    .transform_error([&](const auto& err) { return internal::report(src, err.first, err.second); })
     .and_then([&](internal::Crate&& crate) { return state->load(std::move(crate)); })
     .transform(to_external_value);
 }
 
-auto Vm::call(Value callee, std::span<const Value> args) -> RuntimeResult<Value> {
+auto Vm::call(Value func, Args args) -> Result<Value> {
   return with_args<internal::Value>(args, to_internal_value, [&](std::span<const internal::Value> iargs) {
-    return state->call(to_internal_value(callee), iargs).transform(to_external_value);
+    return state->call(to_internal_value(func), iargs).transform(to_external_value);
   });
 }
 
 auto Vm::define(Str name, U8 arity, NativeFn fn) -> void {
   state->define_native(
-    name, arity, [fn = std::move(fn)](internal::Vm* vm, std::span<const internal::Value> iargs) mutable -> RuntimeResult<internal::Value> {
+    name,
+    arity,
+    [fn = std::move(fn)](internal::Vm* vm, std::span<const internal::Value> iargs) mutable -> internal::RuntimeResult<internal::Value> {
       return with_args<Value>(iargs, to_external_value, [&](std::span<const Value> args) {
         return fn(vm, args).transform(to_internal_value);
       });
@@ -299,8 +311,12 @@ auto Vm::make_string(Str val) const -> Value {
   return aux::string(state.get(), val);
 }
 
-auto Vm::make_cell(Value val) const -> Value {
-  return aux::cell(state.get(), val);
+auto Vm::make_refcell(Value val) const -> Value {
+  return aux::refcell(state.get(), val);
+}
+
+auto Vm::make_pair(Value fst, Value snd) const -> Value {
+  return aux::pair(state.get(), fst, snd);
 }
 
 auto Vm::make_vector(std::span<const Value> elts) const -> Value {
@@ -311,8 +327,8 @@ auto Vm::make_hash(std::span<const std::pair<Value, Value>> entries) const -> Va
   return aux::hash(state.get(), entries);
 }
 
-auto Vm::make_handle(Value val) const [[clang::lifetimebound]] -> Handle {
-  return Handle{ state.get(), val };
+auto Vm::make_handle(Value val) const -> Handle {
+  return Handle{ state, val };
 }
 
 namespace aux {
@@ -321,8 +337,12 @@ auto string(State* state, Str val) -> Value {
   return to_external_value(internal::Value::from(state->gc.intern(val)));
 }
 
-auto cell(State* state, Value val) -> Value {
-  return to_external_value(internal::Value::from(state->gc.create<internal::ObjectCell>(to_internal_value(val))));
+auto refcell(State* state, Value val) -> Value {
+  return to_external_value(internal::Value::from(state->gc.create<internal::ObjectRefcell>(to_internal_value(val))));
+}
+
+auto pair(State* state, Value fst, Value snd) -> Value {
+  return to_external_value(internal::Value::from(state->gc.create<internal::ObjectPair>(to_internal_value(fst), to_internal_value(snd))));
 }
 
 auto vector(State* state, std::span<const Value> elts) -> Value {
@@ -341,11 +361,11 @@ auto hash(State* state, std::span<const std::pair<Value, Value>> entries) -> Val
   return to_external_value(internal::Value::from(map));
 }
 
-auto check(std::span<const Value> args, std::span<const Type> expected) -> RuntimeResult<Unit> {
+auto check(Args args, std::span<const Type> expected) -> Result<Unit> {
   unwrap(check(args.size() == expected.size(), "arity error: expected {} arguments, got {}", expected.size(), args.size()));
 
   for (Usize i = 0; auto type : expected) {
-    if (value_type(args[i++]) != type) [[unlikely]] {
+    if (args[i++].type() != type) [[unlikely]] {
       if (expected.size() == 1) {
         return error("type error: expected {}, got {}", arg_types(expected), arg_types(args));
       }

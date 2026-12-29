@@ -21,8 +21,8 @@ namespace aloe::internal {
  *   LOADBOOL    A B       R[A] := Bool(B)
  *   LOADNATIVE  A Bx      R[A] := Natives[K[Bx]]
  *   GETUPVAL    A B       R[A] := Upvals[B]
- *   GETINDEX    A B C     R[A] := R[B][R[C]]
- *   GETFIELD    A B C     R[A] := R[B][K[C]]
+ *   GETINDEX    A B       R[A] := R[A][R[B]]
+ *   GETFIELD    A Bx      R[A] := R[A][K[Bx]]
  *   ADD         A B C     R[A] := R[B] + R[C]
  *   SUB         A B C     R[A] := R[B] - R[C]
  *   MUL         A B C     R[A] := R[B] * R[C]
@@ -45,6 +45,8 @@ namespace aloe::internal {
  *   NEWPAIR     A B C     R[A] := Pair(R[B], R[C])
  *   NEWHASH     A B       R[A] := Hash(R[A]: R[A + 1], ..., R[A + 2B - 2]: R[A + 2B - 1])
  *   NEWVECTOR   A B       R[A] := Vector(R[A], ..., R[A + B - 1])
+ *   NEWREFCELL  A B       R[A] := Refcell(R[B])
+ *   SETREFCELL  A B       R[A].val := R[B]
  *   CLOSURE     A Bx      R[A] := Closure(Proto[Bx])
  *
  */
@@ -57,8 +59,8 @@ namespace aloe::internal {
   X(LoadBool,   "LOADBOOL",   iABC,  "R{}, {}")       \
   X(LoadNative, "LOADNATIVE", iABx,  "R{}, K{}")      \
   X(GetUpval,   "GETUPVAL",   iABC,  "R{}, U{}")       \
-  X(GetIndex,   "GETINDEX",   iABC,  "R{}, R{}, R{}") \
-  X(GetField,   "GETFIELD",   iABC,  "R{}, R{}, K{}") \
+  X(GetIndex,   "GETINDEX",   iABC,  "R{}, R{}")      \
+  X(GetField,   "GETFIELD",   iABx,  "R{}, K{}")      \
   X(Add,        "ADD",        iABC,  "R{}, R{}, R{}") \
   X(Sub,        "SUB",        iABC,  "R{}, R{}, R{}") \
   X(Mul,        "MUL",        iABC,  "R{}, R{}, R{}") \
@@ -81,6 +83,8 @@ namespace aloe::internal {
   X(NewPair,    "NEWPAIR",    iABC,  "R{}, R{}, R{}") \
   X(NewHash,    "NEWHASH",    iABC,  "R{}, {}")       \
   X(NewVector,  "NEWVECTOR",  iABC,  "R{}, {}")       \
+  X(NewRefcell, "NEWREFCELL", iABC,  "R{}, R{}")      \
+  X(SetRefcell, "SETREFCELL", iABC,  "R{}, R{}")      \
   X(Closure,    "CLOSURE",    iABx,  "R{}, P{}")
 // clang-format on
 

@@ -1,4 +1,0 @@
-// expect: true
-let h = #{ a: 1, b: 2 }
-let ks = @hashKeys(h)
-@length(ks) == 2 and @length(@hashKeys(#{})) == 0 and @hashLookup(h, ks[0]) and @hashLookup(h, ks[1]) and ks[0] != ks[1]
