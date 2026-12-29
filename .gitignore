@@ -1,7 +1,9 @@
 .cache/
 .xmake/
-bin/
+/bin/
 build/
 draft/
 fmt/_build/
 graphify-out/
+/result
+/result-*
