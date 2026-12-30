@@ -12,11 +12,11 @@ struct Vm;
 struct Proto;
 
 enum class ValueType : U8 {
-  Null,
+  Nil,
   Real,
   Integer,
   Boolean,
-  Refcell,
+  Ref,
   Pair,
   Vector,
   VectorNode,
@@ -29,7 +29,7 @@ enum class ValueType : U8 {
 
 struct Object {
   enum class Type : U8 {
-    Refcell,
+    Ref,
     Pair,
     Vector,
     VectorNode,
@@ -55,7 +55,7 @@ concept IsObject = requires(T val) {
 struct Value {
   template <typename T>
   [[nodiscard]] static auto from(T val) -> Value;
-  [[nodiscard]] static auto null() -> Value;
+  [[nodiscard]] static auto nil() -> Value;
 
   [[nodiscard]] auto operator==(const Value& other) const -> bool;
   [[nodiscard]] auto is_truthy() const -> bool;
@@ -89,10 +89,10 @@ struct Value {
   } as;
 };
 
-struct ObjectRefcell {
-  [[nodiscard]] static auto create(Memory* mem, Value val) -> ObjectRefcell*;
+struct ObjectRef {
+  [[nodiscard]] static auto create(Memory* mem, Value val) -> ObjectRef*;
 
-  auto destroy(Memory* mem) -> ObjectRefcell*;
+  auto destroy(Memory* mem) -> ObjectRef*;
 
   Object obj;
   Value  val;
@@ -272,8 +272,8 @@ struct ObjectNative {
 
 constexpr auto Object::to_value_type() const -> ValueType {
   switch (type) {
-    case Type::Refcell:
-      return ValueType::Refcell;
+    case Type::Ref:
+      return ValueType::Ref;
     case Type::Pair:
       return ValueType::Pair;
     case Type::Vector:
@@ -296,7 +296,7 @@ constexpr auto Object::to_value_type() const -> ValueType {
 template <typename T>
 auto Value::from(T val) -> Value {
   if constexpr (std::same_as<T, std::nullptr_t>) {
-    return null();
+    return nil();
   }
   else if constexpr (std::same_as<T, bool>) {
     return Value{ .type = ValueType::Boolean, .as = { .boolean = val } };
@@ -308,10 +308,10 @@ auto Value::from(T val) -> Value {
     return Value{ .type = ValueType::Integer, .as = { .integer = static_cast<I64>(val) } };
   }
   else if constexpr (std::same_as<T, Object*>) {
-    return val ? Value{ .type = val->to_value_type(), .as = { .object = val } } : null();
+    return val ? Value{ .type = val->to_value_type(), .as = { .object = val } } : nil();
   }
   else if constexpr (IsObject<T>) {
-    return val ? Value{ .type = val->obj.to_value_type(), .as = { .object = &val->obj } } : null();
+    return val ? Value{ .type = val->obj.to_value_type(), .as = { .object = &val->obj } } : nil();
   }
   else {
     static_assert(false, "cannot convert this type in Value::from");

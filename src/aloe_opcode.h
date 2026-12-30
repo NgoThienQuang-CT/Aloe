@@ -17,7 +17,7 @@ namespace aloe::internal {
  * --------------------------------------------------
  *   MOV         A B       R[A] := R[B]
  *   LOADK       A Bx      R[A] := K[Bx]
- *   LOADNULL    A         R[A] := null
+ *   LOADNIL     A         R[A] := nil
  *   LOADBOOL    A B       R[A] := Bool(B)
  *   LOADNATIVE  A Bx      R[A] := Natives[K[Bx]]
  *   GETUPVAL    A B       R[A] := Upvals[B]
@@ -34,7 +34,7 @@ namespace aloe::internal {
  *   JMP         Bx        pc += Bx
  *   JIT         A Bx      if R[A].is_truthy()     then pc += Bx
  *   JIF         A Bx      if not R[A].is_truthy() then pc += Bx
- *   JNN         A Bx      if R[A] != null         then pc += Bx
+ *   JNN         A Bx      if R[A] != nil          then pc += Bx
  *   EQL         A B C     R[A] := R[B] == R[C]
  *   NEQ         A B C     R[A] := R[B] != R[C]
  *   LSS         A B C     R[A] := R[B] < R[C]
@@ -45,8 +45,8 @@ namespace aloe::internal {
  *   NEWPAIR     A B C     R[A] := Pair(R[B], R[C])
  *   NEWHASH     A B       R[A] := Hash(R[A]: R[A + 1], ..., R[A + 2B - 2]: R[A + 2B - 1])
  *   NEWVECTOR   A B       R[A] := Vector(R[A], ..., R[A + B - 1])
- *   NEWREFCELL  A B       R[A] := Refcell(R[B])
- *   SETREFCELL  A B       R[A].val := R[B]
+ *   NEWREF      A B       R[A] := Ref(R[B])
+ *   SETREF      A B       R[A].val := R[B]
  *   CLOSURE     A Bx      R[A] := Closure(Proto[Bx])
  *
  */
@@ -55,7 +55,7 @@ namespace aloe::internal {
 #define OPCODE(X)                                     \
   X(Mov,        "MOV",        iABC,  "R{}, R{}")      \
   X(LoadK,      "LOADK",      iABx,  "R{}, K{}")      \
-  X(LoadNull,   "LOADNULL",   iABC,  "R{}")           \
+  X(LoadNil,    "LOADNIL",    iABC,  "R{}")           \
   X(LoadBool,   "LOADBOOL",   iABC,  "R{}, {}")       \
   X(LoadNative, "LOADNATIVE", iABx,  "R{}, K{}")      \
   X(GetUpval,   "GETUPVAL",   iABC,  "R{}, U{}")       \
@@ -83,8 +83,8 @@ namespace aloe::internal {
   X(NewPair,    "NEWPAIR",    iABC,  "R{}, R{}, R{}") \
   X(NewHash,    "NEWHASH",    iABC,  "R{}, {}")       \
   X(NewVector,  "NEWVECTOR",  iABC,  "R{}, {}")       \
-  X(NewRefcell, "NEWREFCELL", iABC,  "R{}, R{}")      \
-  X(SetRefcell, "SETREFCELL", iABC,  "R{}, R{}")      \
+  X(NewRef,     "NEWREF",     iABC,  "R{}, R{}")      \
+  X(SetRef,     "SETREF",     iABC,  "R{}, R{}")      \
   X(Closure,    "CLOSURE",    iABx,  "R{}, P{}")
 // clang-format on
 

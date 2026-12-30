@@ -60,7 +60,7 @@ def fromOption(opt, err) {
 
 def toOption(res) {
   let (tag, val) = res
-  if tag == :ok { (:some, val) } else { (:none, null) }
+  if tag == :ok { (:some, val) } else { (:none, nil) }
 }
 
 #{

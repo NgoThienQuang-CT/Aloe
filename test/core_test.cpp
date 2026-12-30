@@ -25,11 +25,11 @@ static ut::suite<"core"> core_suite = [] {
     Test ok[]{
       {
         .input    = R"(@assert(true, "ok"))",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = R"(@assert(1, "ok"))",
-        .expected = "null",
+        .expected = "nil",
       },
     };
 
@@ -44,7 +44,7 @@ static ut::suite<"core"> core_suite = [] {
         .expected = "boom",
       },
       {
-        .input    = R"(@assert(null, "boom"))",
+        .input    = R"(@assert(nil, "boom"))",
         .expected = "boom",
       },
       {
@@ -67,31 +67,31 @@ static ut::suite<"core"> core_suite = [] {
     }
   };
 
-  "refcell"_test = [] {
+  "ref"_test = [] {
     Test ok[]{
       {
-        .input    = "let c = @refcellNew(1); @refcellGet(c)",
+        .input    = "let c = @refNew(1); @refGet(c)",
         .expected = "1",
       },
       {
-        .input    = "let c = @refcellNew(1); let old = @refcellSet(c, 2); (old, @refcellGet(c))",
+        .input    = "let c = @refNew(1); let old = @refSet(c, 2); (old, @refGet(c))",
         .expected = "(1, 2)",
       },
       {
-        .input    = "let a = @refcellNew(1); let b = @refcellNew(2); @refcellSwap(a, b); (@refcellGet(a), @refcellGet(b))",
+        .input    = "let a = @refNew(1); let b = @refNew(2); @refSwap(a, b); (@refGet(a), @refGet(b))",
         .expected = "(2, 1)",
       },
       {
-        .input    = "let c = @refcellNew(null); @refcellSet(c, c); @toString(c)",
-        .expected = "<refcell>",
+        .input    = "let c = @refNew(nil); @refSet(c, c); @toString(c)",
+        .expected = "<ref>",
       },
       {
         .input = R"(
           let make = || {
-            let n = @refcellNew(0)
+            let n = @refNew(0)
             || {
-              @refcellSet(n, @refcellGet(n) + 1)
-              @refcellGet(n)
+              @refSet(n, @refGet(n) + 1)
+              @refGet(n)
             }
           }
           let inc = make()
@@ -109,15 +109,15 @@ static ut::suite<"core"> core_suite = [] {
 
     Test err[]{
       {
-        .input    = "@refcellGet(1)",
+        .input    = "@refGet(1)",
         .expected = "type error",
       },
       {
-        .input    = "@refcellSet(1, 2)",
+        .input    = "@refSet(1, 2)",
         .expected = "type error",
       },
       {
-        .input    = "@refcellSwap(1, @refcellNew(2))",
+        .input    = "@refSwap(1, @refNew(2))",
         .expected = "type error",
       },
     };
@@ -224,7 +224,7 @@ static ut::suite<"core"> core_suite = [] {
       },
       {
         .input    = "@hashLookup(#{ a: 1 }, :b)",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = "@hashMember(#{ a: 1 }, :a)",
@@ -285,7 +285,7 @@ static ut::suite<"core"> core_suite = [] {
       },
       {
         .input    = R"(@stringIndexOf("aloe", "zz"))",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = R"(@stringSlice("aloe", 1, 3))",
@@ -474,8 +474,8 @@ static ut::suite<"core"> core_suite = [] {
   "type"_test = [] {
     Test ok[]{
       {
-        .input    = "@type(null)",
-        .expected = "null",
+        .input    = "@type(nil)",
+        .expected = "nil",
       },
       {
         .input    = "@type(true)",
@@ -503,7 +503,7 @@ static ut::suite<"core"> core_suite = [] {
       },
       {
         .input    = "@type(ref 1)",
-        .expected = "refcell",
+        .expected = "ref",
       },
       {
         .input    = "@type((1, 2))",
@@ -543,8 +543,8 @@ static ut::suite<"core"> core_suite = [] {
   "convert"_test = [] {
     Test ok[]{
       {
-        .input    = "@toString(null)",
-        .expected = "null",
+        .input    = "@toString(nil)",
+        .expected = "nil",
       },
       {
         .input    = "@toString(true)",
@@ -623,7 +623,7 @@ static ut::suite<"core"> core_suite = [] {
         .expected = "type error",
       },
       {
-        .input    = "@toInteger(null)",
+        .input    = "@toInteger(nil)",
         .expected = "type error",
       },
       {
@@ -639,7 +639,7 @@ static ut::suite<"core"> core_suite = [] {
         .expected = "type error",
       },
       {
-        .input    = "@toReal(null)",
+        .input    = "@toReal(nil)",
         .expected = "type error",
       },
       {

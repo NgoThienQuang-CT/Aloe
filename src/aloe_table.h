@@ -13,7 +13,7 @@ struct Entry {
   [[nodiscard]] static auto tombstone() -> Entry;
 
   ObjectString* key    = nullptr;
-  Value         val    = Value::null();
+  Value         val    = Value::nil();
   Status        status = Status::Empty;
 };
 
@@ -21,7 +21,7 @@ class Table {
  public:
   auto deinit(Memory* mem) -> void;
 
-  auto insert(Memory* mem, ObjectString* key, Value val = Value::null()) -> void;
+  auto insert(Memory* mem, ObjectString* key, Value val = Value::nil()) -> void;
   auto remove(ObjectString* key) -> bool;
   auto remove_white() -> void;
 

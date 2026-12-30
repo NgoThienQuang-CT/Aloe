@@ -52,7 +52,7 @@ and function_body =
 and expr = expr_desc node
 
 and expr_desc =
-  | ExprNull
+  | ExprNil
   | ExprBool of bool
   | ExprInt of string
   | ExprTag of string
@@ -60,7 +60,7 @@ and expr_desc =
   | ExprString of string
   | ExprSymbol of string
   | ExprExtern of string
-  | ExprRefcell of expr
+  | ExprRef of expr
   | ExprPair of expr list
   | ExprVector of expr list
   | ExprHash of hash_kv node list

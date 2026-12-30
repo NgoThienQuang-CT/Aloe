@@ -48,7 +48,7 @@ namespace aloe::internal {
   X(If,        "if")     \
   X(Let,       "let")    \
   X(Ref,       "ref")    \
-  X(Null,      "null")   \
+  X(Nil,       "nil")    \
   X(Or,        "or")     \
   X(Orelse,    "orelse") \
   X(True,      "true")   \

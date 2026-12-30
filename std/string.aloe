@@ -12,12 +12,12 @@ def endsWith(str, suffix) -> @stringEndsWith(str, suffix)
 
 def indexOf(str, substr) {
   let idx = @stringIndexOf(str, substr)
-  if idx? { (:some, idx) } else { (:none, null) }
+  if idx? { (:some, idx) } else { (:none, nil) }
 }
 
 def charAt(str, i) ->
   if i < 0 or i >= @length(str) {
-    (:none, null)
+    (:none, nil)
   } else {
     (:some, @stringCharAt(str, i))
   }
@@ -27,7 +27,7 @@ def charAt!(str, i) -> @stringCharAt(str, i)
 def slice(str, start, end) {
   let len = @length(str)
   if start < 0 or start > len or end < start or end > len {
-    (:none, null)
+    (:none, nil)
   } else {
     (:some, @stringSlice(str, start, end))
   }
@@ -48,7 +48,7 @@ def toLower(str) -> @stringToLower(str)
 def replace(str, from, to) -> @stringReplace(str, from, to)
 
 def repeat(str, n) ->
-  if n < 0 { (:none, null) } else { (:some, @stringRepeat(str, n)) }
+  if n < 0 { (:none, nil) } else { (:some, @stringRepeat(str, n)) }
 
 def repeat!(str, n) -> @stringRepeat(str, n)
 

@@ -10,8 +10,8 @@
 
 namespace aloe::internal {
 
-auto Value::null() -> Value {
-  return Value{ .type = ValueType::Null, .as = {} };
+auto Value::nil() -> Value {
+  return Value{ .type = ValueType::Nil, .as = {} };
 }
 
 auto Value::operator==(const Value& other) const -> bool {
@@ -27,7 +27,7 @@ auto Value::operator==(const Value& other) const -> bool {
   }
 
   switch (type) {
-    case ValueType::Null:
+    case ValueType::Nil:
       return true;
     case ValueType::Real:
       return as.real == other.as.real;
@@ -35,7 +35,7 @@ auto Value::operator==(const Value& other) const -> bool {
       return as.integer == other.as.integer;
     case ValueType::Boolean:
       return as.boolean == other.as.boolean;
-    case ValueType::Refcell:
+    case ValueType::Ref:
     case ValueType::String:
     case ValueType::Native:
     case ValueType::Closure:
@@ -66,7 +66,7 @@ auto Value::operator==(const Value& other) const -> bool {
 
 auto Value::hash() const -> U32 {
   switch (type) {
-    case ValueType::Null:
+    case ValueType::Nil:
       return hash_mix(0);
     case ValueType::Real: {
       auto val = as_numeric();
@@ -79,7 +79,7 @@ auto Value::hash() const -> U32 {
       return hash_int(static_cast<U64>(as_integer()));
     case ValueType::Boolean:
       return hash_mix(as_bool() ? 2 : 1);
-    case ValueType::Refcell:
+    case ValueType::Ref:
       return hash_int(std::bit_cast<U64>(as.object));
     case ValueType::Pair: {
       const auto* pair = as_object<ObjectPair>();
@@ -110,7 +110,7 @@ auto Value::hash() const -> U32 {
 
 auto Value::is_truthy() const -> bool {
   switch (type) {
-    case ValueType::Null:
+    case ValueType::Nil:
       return false;
     case ValueType::Boolean:
       return as.boolean;
@@ -152,16 +152,16 @@ auto Value::is_numeric() const -> bool {
 
 auto Value::type_name() const -> const char* {
   switch (type) {
-    case ValueType::Null:
-      return "null";
+    case ValueType::Nil:
+      return "nil";
     case ValueType::Real:
       return "real";
     case ValueType::Integer:
       return "integer";
     case ValueType::Boolean:
       return "boolean";
-    case ValueType::Refcell:
-      return "refcell";
+    case ValueType::Ref:
+      return "ref";
     case ValueType::Pair:
       return "pair";
     case ValueType::Vector:
@@ -182,16 +182,16 @@ auto Value::type_name() const -> const char* {
 
 auto Value::to_string() const -> String {
   switch (type) {
-    case ValueType::Null:
-      return "null";
+    case ValueType::Nil:
+      return "nil";
     case ValueType::Real:
       return std::format("{}", as_real());
     case ValueType::Integer:
       return std::format("{}", as_integer());
     case ValueType::Boolean:
       return std::format("{}", as_bool());
-    case ValueType::Refcell:
-      return "<refcell>";
+    case ValueType::Ref:
+      return "<ref>";
     case ValueType::Pair: {
       const auto* pair = as_object<ObjectPair>();
       return std::format("({}, {})", pair->fst.to_string(), pair->snd.to_string());
@@ -230,16 +230,16 @@ auto Value::to_string() const -> String {
   }
 }
 
-auto ObjectRefcell::create(Memory* mem, Value val) -> ObjectRefcell* {
-  auto* refcell = mem->acquire<ObjectRefcell>();
+auto ObjectRef::create(Memory* mem, Value val) -> ObjectRef* {
+  auto* ref = mem->acquire<ObjectRef>();
 
-  refcell->obj = { .type = Object::Type::Refcell };
-  refcell->val = val;
+  ref->obj = { .type = Object::Type::Ref };
+  ref->val = val;
 
-  return refcell;
+  return ref;
 }
 
-auto ObjectRefcell::destroy([[maybe_unused]] Memory* mem) -> ObjectRefcell* {
+auto ObjectRef::destroy([[maybe_unused]] Memory* mem) -> ObjectRef* {
   return this;
 }
 
@@ -312,7 +312,7 @@ auto ObjectNative::destroy([[maybe_unused]] Memory* mem) -> ObjectNative* {
 
 auto ObjectClosure::create(Memory* mem, const Proto* proto) -> ObjectClosure* {
   auto upvals = mem->acquire<Value>(proto->upvals.len);
-  std::ranges::fill(upvals, Value::null());
+  std::ranges::fill(upvals, Value::nil());
 
   auto* closure = mem->acquire<ObjectClosure>();
 

@@ -2,7 +2,7 @@ def length(hash) -> @length(hash)
 
 def isEmpty(hash) -> hash == #{}
 
-def get(hash, key) -> @hashLookup(hash, key) orelse (:none, null)
+def get(hash, key) -> @hashLookup(hash, key) orelse (:none, nil)
 
 def get!(hash, key) ->
   if @hashMember(hash, key) {
@@ -71,9 +71,9 @@ def filter(hash, pred) {
 }
 
 def each(hash, fn) {
-  with _, k, v <- fold(hash, null)
+  with _, k, v <- fold(hash, nil)
   fn(k, v)
-  null
+  nil
 }
 
 #{

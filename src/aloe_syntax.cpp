@@ -181,8 +181,8 @@ auto Syntax::render(const Syntax& pool, const Source& source) -> String {
           out += source[span];
           out += ')';
         },
-        [&](const Expr::Refcell& e) {
-          out += "(refcell ";
+        [&](const Expr::Ref& e) {
+          out += "(ref ";
           expr(e.expr);
           out += ')';
         },

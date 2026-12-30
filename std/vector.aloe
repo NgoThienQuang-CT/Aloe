@@ -1,11 +1,11 @@
 def get(vec, i) ->
-  if i < 0 or i >= @length(vec) { (:none, null) } else { (:some, vec[i]) }
+  if i < 0 or i >= @length(vec) { (:none, nil) } else { (:some, vec[i]) }
 
 def get!(vec, i) -> vec[i]
 
 def set(vec, i, val) ->
   if i < 0 or i >= @length(vec) {
-    (:none, null)
+    (:none, nil)
   } else {
     (:some, @vectorSet(vec, i, val))
   }
@@ -18,7 +18,7 @@ def isEmpty(vec) -> vec == []
 
 def last(vec) {
   let len = @length(vec)
-  if len == 0 { (:none, null) } else { (:some, vec[len - 1]) }
+  if len == 0 { (:none, nil) } else { (:some, vec[len - 1]) }
 }
 
 def last!(vec) -> vec[@length(vec) - 1]
@@ -49,7 +49,7 @@ def findMapi(vec, fn) {
   let len = @length(vec)
   def iter(i) {
     if i >= len {
-      (:none, null)
+      (:none, nil)
     } else {
       let (tag, val) = fn(i, vec[i])
       if tag == :some { (:some, val) } else { iter(i + 1) }
@@ -65,12 +65,12 @@ def findMap(vec, fn) {
 
 def findIndex(vec, pred) {
   with i, x <- findMapi(vec)
-  if pred(x) { (:some, i) } else { (:none, null) }
+  if pred(x) { (:some, i) } else { (:none, nil) }
 }
 
 def find(vec, pred) {
   with _, x <- findMapi(vec)
-  if pred(x) { (:some, x) } else { (:none, null) }
+  if pred(x) { (:some, x) } else { (:none, nil) }
 }
 
 def push(vec, v) -> @vectorPush(vec, v)
@@ -148,15 +148,15 @@ def filterMap(vec, fn) {
 }
 
 def each(vec, fn) {
-  with _, _, x <- foldi(vec, null)
+  with _, _, x <- foldi(vec, nil)
   fn(x)
-  null
+  nil
 }
 
 def eachi(vec, fn) {
-  with i, _, x <- foldi(vec, null)
+  with i, _, x <- foldi(vec, nil)
   fn(i, x)
-  null
+  nil
 }
 
 def flatten(vecs) {

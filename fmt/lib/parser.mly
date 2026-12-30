@@ -41,7 +41,7 @@
 %token IF
 %token LET
 %token REF
-%token NULL
+%token NIL
 %token OR
 %token ORELSE
 %token TRUE
@@ -153,7 +153,7 @@ primary:
 | e = wrap(primary_desc) { e }
 
 primary_desc:
-| NULL { ExprNull }
+| NIL { ExprNil }
 | TRUE { ExprBool true }
 | FALSE { ExprBool false }
 | i = INTEGER { ExprInt i }
@@ -162,7 +162,7 @@ primary_desc:
 | t = TAG { ExprTag t }
 | x = EXTERN { ExprExtern x }
 | s = SYMBOL { ExprSymbol s }
-| e = preceded(REF, expr) %prec LOWEST { ExprRefcell e }
+| e = preceded(REF, expr) %prec LOWEST { ExprRef e }
 | params = wrap(delimited(BAR, sep_list(COMMA, wrap(SYMBOL)), BAR))
   body = expr
   %prec LOWEST { ExprFunction { params; body } }

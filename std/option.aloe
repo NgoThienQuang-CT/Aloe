@@ -1,4 +1,4 @@
-let none = (:none, null)
+let none = (:none, nil)
 let some = |val| (:some, val)
 
 def isSome(opt) -> opt.fst == :some

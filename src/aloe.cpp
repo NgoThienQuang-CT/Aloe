@@ -41,8 +41,8 @@ auto with_args(std::span<const Src> src, Convert&& convert, Fn&& fn) {
 
 auto expected_name(Type expected) -> Str {
   switch (expected) {
-    case Type::Null:
-      return "null";
+    case Type::Nil:
+      return "nil";
     case Type::Boolean:
       return "boolean";
     case Type::Integer:
@@ -53,8 +53,8 @@ auto expected_name(Type expected) -> Str {
       return "string";
     case Type::Function:
       return "function";
-    case Type::Refcell:
-      return "refcell";
+    case Type::Ref:
+      return "ref";
     case Type::Pair:
       return "pair";
     case Type::Vector:
@@ -80,22 +80,6 @@ auto arg_types(std::span<const Type> expected) -> String {
 
 }  // namespace
 
-auto value_null() -> Value {
-  return to_external_value(internal::Value::null());
-}
-
-auto value_real(F64 val) -> Value {
-  return to_external_value(internal::Value::from(val));
-}
-
-auto value_integer(I64 val) -> Value {
-  return to_external_value(internal::Value::from(val));
-}
-
-auto value_boolean(bool val) -> Value {
-  return to_external_value(internal::Value::from(val));
-}
-
 auto Value::is(Type type) const -> bool {
   return this->type() == type;
 }
@@ -116,85 +100,18 @@ auto Value::as_str() const -> Str {
   return Str{ to_internal_value(*this).as_object<internal::ObjectString>()->data };
 }
 
-auto refcell_get(Value val) -> Value {
-  return to_external_value(to_internal_value(val).as_object<internal::ObjectRefcell>()->val);
-}
-
-auto refcell_set(Value refcell, Value val) -> Value {
-  return to_external_value(std::exchange(to_internal_value(refcell).as_object<internal::ObjectRefcell>()->val, to_internal_value(val)));
-}
-
-auto pair_fst(Value pair) -> Value {
-  return to_external_value(to_internal_value(pair).as_object<internal::ObjectPair>()->fst);
-}
-
-auto pair_snd(Value pair) -> Value {
-  return to_external_value(to_internal_value(pair).as_object<internal::ObjectPair>()->snd);
-}
-
-auto vector_size(Value vec) -> U32 {
-  return to_internal_value(vec).as_object<internal::ObjectVector>()->size;
-}
-
-auto vector_get(Value vec, U32 index) -> Option<Value> {
-  return to_internal_value(vec).as_object<internal::ObjectVector>()->get(index).transform(to_external_value);
-}
-
-auto vector_set(State* state, Value vec, U32 index, Value val) -> Option<Value> {
-  return to_internal_value(vec)
-    .as_object<internal::ObjectVector>()
-    ->set(&state->gc, index, to_internal_value(val))
-    .transform([](internal::ObjectVector* obj) { return to_external_value(internal::Value::from(obj)); });
-}
-
-auto vector_push(State* state, Value vec, Value val) -> Value {
-  auto* res = to_internal_value(vec).as_object<internal::ObjectVector>()->push(&state->gc, to_internal_value(val));
-  return to_external_value(internal::Value::from(res));
-}
-
-auto vector_pop(State* state, Value vec) -> Option<Value> {
-  return to_internal_value(vec).as_object<internal::ObjectVector>()->pop(&state->gc).transform([](internal::ObjectVector* obj) {
-    return to_external_value(internal::Value::from(obj));
-  });
-}
-
-auto vector_concat(State* state, Value fst, Value snd) -> Value {
-  auto* res = to_internal_value(fst).as_object<internal::ObjectVector>()->concat(
-    &state->gc, to_internal_value(snd).as_object<internal::ObjectVector>()
-  );
-  return to_external_value(internal::Value::from(res));
-}
-
-auto hash_size(Value hash) -> U32 {
-  return to_internal_value(hash).as_object<internal::ObjectHash>()->size;
-}
-
-auto hash_lookup(Value hash, Value key) -> Option<Value> {
-  return to_internal_value(hash).as_object<internal::ObjectHash>()->lookup(to_internal_value(key)).transform(to_external_value);
-}
-
-auto hash_insert(State* state, Value hash, Value key, Value val) -> Value {
-  auto* res = to_internal_value(hash).as_object<internal::ObjectHash>()->insert(&state->gc, to_internal_value(key), to_internal_value(val));
-  return to_external_value(internal::Value::from(res));
-}
-
-auto hash_remove(State* state, Value hash, Value key) -> Value {
-  auto* res = to_internal_value(hash).as_object<internal::ObjectHash>()->remove(&state->gc, to_internal_value(key));
-  return to_external_value(internal::Value::from(res));
-}
-
 auto Value::type() const -> Type {
   switch (to_internal_value(*this).type) {
-    case internal::ValueType::Null:
-      return Type::Null;
+    case internal::ValueType::Nil:
+      return Type::Nil;
     case internal::ValueType::Real:
       return Type::Real;
     case internal::ValueType::Integer:
       return Type::Integer;
     case internal::ValueType::Boolean:
       return Type::Boolean;
-    case internal::ValueType::Refcell:
-      return Type::Refcell;
+    case internal::ValueType::Ref:
+      return Type::Ref;
     case internal::ValueType::Pair:
       return Type::Pair;
     case internal::ValueType::Vector:
@@ -307,38 +224,54 @@ auto Vm::define(Str name, U8 arity, NativeFn fn) -> void {
   );
 }
 
-auto Vm::make_string(Str val) const -> Value {
+auto Vm::new_string(Str val) const -> Value {
   return aux::string(state.get(), val);
 }
 
-auto Vm::make_refcell(Value val) const -> Value {
-  return aux::refcell(state.get(), val);
+auto Vm::new_ref(Value val) const -> Value {
+  return aux::ref(state.get(), val);
 }
 
-auto Vm::make_pair(Value fst, Value snd) const -> Value {
+auto Vm::new_pair(Value fst, Value snd) const -> Value {
   return aux::pair(state.get(), fst, snd);
 }
 
-auto Vm::make_vector(std::span<const Value> elts) const -> Value {
+auto Vm::new_vector(std::span<const Value> elts) const -> Value {
   return aux::vector(state.get(), elts);
 }
 
-auto Vm::make_hash(std::span<const std::pair<Value, Value>> entries) const -> Value {
+auto Vm::new_hash(std::span<const std::pair<Value, Value>> entries) const -> Value {
   return aux::hash(state.get(), entries);
 }
 
-auto Vm::make_handle(Value val) const -> Handle {
+auto Vm::new_handle(Value val) const -> Handle {
   return Handle{ state, val };
 }
 
 namespace aux {
 
+auto nil() -> Value {
+  return to_external_value(internal::Value::nil());
+}
+
+auto real(F64 val) -> Value {
+  return to_external_value(internal::Value::from(val));
+}
+
+auto integer(I64 val) -> Value {
+  return to_external_value(internal::Value::from(val));
+}
+
+auto boolean(bool val) -> Value {
+  return to_external_value(internal::Value::from(val));
+}
+
 auto string(State* state, Str val) -> Value {
   return to_external_value(internal::Value::from(state->gc.intern(val)));
 }
 
-auto refcell(State* state, Value val) -> Value {
-  return to_external_value(internal::Value::from(state->gc.create<internal::ObjectRefcell>(to_internal_value(val))));
+auto ref(State* state, Value val) -> Value {
+  return to_external_value(internal::Value::from(state->gc.create<internal::ObjectRef>(to_internal_value(val))));
 }
 
 auto pair(State* state, Value fst, Value snd) -> Value {
@@ -359,6 +292,73 @@ auto hash(State* state, std::span<const std::pair<Value, Value>> entries) -> Val
     map = map->insert(&state->gc, to_internal_value(key), to_internal_value(val));
   }
   return to_external_value(internal::Value::from(map));
+}
+
+auto ref_get(Value val) -> Value {
+  return to_external_value(to_internal_value(val).as_object<internal::ObjectRef>()->val);
+}
+
+auto ref_set(Value ref, Value val) -> Value {
+  return to_external_value(std::exchange(to_internal_value(ref).as_object<internal::ObjectRef>()->val, to_internal_value(val)));
+}
+
+auto pair_fst(Value pair) -> Value {
+  return to_external_value(to_internal_value(pair).as_object<internal::ObjectPair>()->fst);
+}
+
+auto pair_snd(Value pair) -> Value {
+  return to_external_value(to_internal_value(pair).as_object<internal::ObjectPair>()->snd);
+}
+
+auto vector_size(Value vec) -> U32 {
+  return to_internal_value(vec).as_object<internal::ObjectVector>()->size;
+}
+
+auto vector_get(Value vec, U32 index) -> Option<Value> {
+  return to_internal_value(vec).as_object<internal::ObjectVector>()->get(index).transform(to_external_value);
+}
+
+auto vector_set(State* state, Value vec, U32 index, Value val) -> Option<Value> {
+  return to_internal_value(vec)
+    .as_object<internal::ObjectVector>()
+    ->set(&state->gc, index, to_internal_value(val))
+    .transform([](internal::ObjectVector* obj) { return to_external_value(internal::Value::from(obj)); });
+}
+
+auto vector_push(State* state, Value vec, Value val) -> Value {
+  auto* res = to_internal_value(vec).as_object<internal::ObjectVector>()->push(&state->gc, to_internal_value(val));
+  return to_external_value(internal::Value::from(res));
+}
+
+auto vector_pop(State* state, Value vec) -> Option<Value> {
+  return to_internal_value(vec).as_object<internal::ObjectVector>()->pop(&state->gc).transform([](internal::ObjectVector* obj) {
+    return to_external_value(internal::Value::from(obj));
+  });
+}
+
+auto vector_concat(State* state, Value fst, Value snd) -> Value {
+  auto* res = to_internal_value(fst).as_object<internal::ObjectVector>()->concat(
+    &state->gc, to_internal_value(snd).as_object<internal::ObjectVector>()
+  );
+  return to_external_value(internal::Value::from(res));
+}
+
+auto hash_size(Value hash) -> U32 {
+  return to_internal_value(hash).as_object<internal::ObjectHash>()->size;
+}
+
+auto hash_lookup(Value hash, Value key) -> Option<Value> {
+  return to_internal_value(hash).as_object<internal::ObjectHash>()->lookup(to_internal_value(key)).transform(to_external_value);
+}
+
+auto hash_insert(State* state, Value hash, Value key, Value val) -> Value {
+  auto* res = to_internal_value(hash).as_object<internal::ObjectHash>()->insert(&state->gc, to_internal_value(key), to_internal_value(val));
+  return to_external_value(internal::Value::from(res));
+}
+
+auto hash_remove(State* state, Value hash, Value key) -> Value {
+  auto* res = to_internal_value(hash).as_object<internal::ObjectHash>()->remove(&state->gc, to_internal_value(key));
+  return to_external_value(internal::Value::from(res));
 }
 
 auto check(Args args, std::span<const Type> expected) -> Result<Unit> {

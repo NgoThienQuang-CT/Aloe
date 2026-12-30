@@ -64,7 +64,7 @@ auto check(std::span<const Value> args, Ts... expected) -> RuntimeResult<Unit> {
 
 aloefn(print) {
   std::println("{}", args[0].to_string());
-  return Value::null();
+  return Value::nil();
 }
 
 aloefn(clock) {
@@ -147,12 +147,12 @@ aloefn(require) {
   auto* script = vm->gc.create<ObjectClosure>(&crate->protos[0]);
   if (vm->next_frame == Vm::SCRIPT) {
     unwrap(vm->push_frame(script, vm->stack.data(), nullptr, crate));
-    return Value::null();
+    return Value::nil();
   }
 
   const auto& curr_frame = vm->frames[vm->next_frame - 1];
   unwrap(vm->push_frame(script, &curr_frame.regs[curr_frame.fn->proto->peakreg], nullptr, crate));
-  return Value::null();
+  return Value::nil();
 }
 
 aloefn(panic) {
@@ -163,7 +163,7 @@ aloefn(panic) {
 aloefn(assert) {
   unwrap(check(args[1].type == ValueType::String, "type error: expected assert message to be string, got {}", args[1].type_name()));
   unwrap(check(args[0].is_truthy(), "assertion failed: {}", Str{ args[1].as_object<ObjectString>()->data }));
-  return Value::null();
+  return Value::nil();
 }
 
 aloefn(stringContains) {
@@ -196,7 +196,7 @@ aloefn(stringIndexOf) {
     return Value::from(result);
   }
 
-  return Value::null();
+  return Value::nil();
 }
 
 aloefn(stringSlice) {
@@ -347,24 +347,24 @@ aloefn(stringJoin) {
   return Value::from(vm->gc.intern(out));
 }
 
-aloefn(refcellNew) {
-  return Value::from(vm->gc.create<ObjectRefcell>(args[0]));
+aloefn(refNew) {
+  return Value::from(vm->gc.create<ObjectRef>(args[0]));
 }
 
-aloefn(refcellGet) {
-  unwrap(check(args, ValueType::Refcell));
-  return args[0].as_object<ObjectRefcell>()->val;
+aloefn(refGet) {
+  unwrap(check(args, ValueType::Ref));
+  return args[0].as_object<ObjectRef>()->val;
 }
 
-aloefn(refcellSet) {
-  unwrap(check(args[0].type == ValueType::Refcell, "type error: expected refcell, got {}", args[0].type_name()));
-  return std::exchange(args[0].as_object<ObjectRefcell>()->val, args[1]);
+aloefn(refSet) {
+  unwrap(check(args[0].type == ValueType::Ref, "type error: expected ref, got {}", args[0].type_name()));
+  return std::exchange(args[0].as_object<ObjectRef>()->val, args[1]);
 }
 
-aloefn(refcellSwap) {
-  unwrap(check(args, ValueType::Refcell, ValueType::Refcell));
-  std::swap(args[0].as_object<ObjectRefcell>()->val, args[1].as_object<ObjectRefcell>()->val);
-  return Value::null();
+aloefn(refSwap) {
+  unwrap(check(args, ValueType::Ref, ValueType::Ref));
+  std::swap(args[0].as_object<ObjectRef>()->val, args[1].as_object<ObjectRef>()->val);
+  return Value::nil();
 }
 
 aloefn(pairNew) {
@@ -426,7 +426,7 @@ aloefn(hashLookup) {
   if (auto res = args[0].as_object<ObjectHash>()->lookup(args[1]); res) {
     return Value::from(vm->gc.create<ObjectPair>(Value::from(vm->gc.intern("some")), *res));
   }
-  return Value::null();
+  return Value::nil();
 }
 
 aloefn(hashMember) {
@@ -747,10 +747,10 @@ auto core_initialize(Vm* vm) -> void {
   define(2, stringCharAt);
   define(2, stringSplit);
   define(2, stringJoin);
-  define(1, refcellNew);
-  define(1, refcellGet);
-  define(2, refcellSet);
-  define(2, refcellSwap);
+  define(1, refNew);
+  define(1, refGet);
+  define(2, refSet);
+  define(2, refSwap);
   define(2, pairNew);
   define(1, pairFst);
   define(1, pairSnd);

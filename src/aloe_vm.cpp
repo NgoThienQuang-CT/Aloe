@@ -224,8 +224,8 @@ auto Vm::execute() -> RuntimeResult<Value> {
       R[A] = K[Bx];
       fetch();
     }
-    when(LoadNull) {
-      R[A] = Value::null();
+    when(LoadNil) {
+      R[A] = Value::nil();
       fetch();
     }
     when(LoadBool) {
@@ -235,7 +235,7 @@ auto Vm::execute() -> RuntimeResult<Value> {
     when(LoadNative) {
       const auto* name = K[Bx].as_object<ObjectString>();
       const auto* it   = nativetable.lookup(name);
-      if (!it or it->val == Value::null()) [[unlikely]] {
+      if (!it or it->val == Value::nil()) [[unlikely]] {
         return_error("native not found error: no native function named '{}'", name->data);
       }
 
@@ -268,7 +268,7 @@ auto Vm::execute() -> RuntimeResult<Value> {
           return_error("index out of bound");
         }
         case ValueType::Hash:
-          R[A] = target.as_object<ObjectHash>()->lookup(index).value_or(Value::null());
+          R[A] = target.as_object<ObjectHash>()->lookup(index).value_or(Value::nil());
           fetch();
         [[unlikely]] default:
           return_error("type error: cannot index value of type {}", target.type_name());
@@ -280,14 +280,14 @@ auto Vm::execute() -> RuntimeResult<Value> {
 
       switch (target.type) {
         case ValueType::Hash:
-          R[A] = target.as_object<ObjectHash>()->lookup(field).value_or(Value::null());
+          R[A] = target.as_object<ObjectHash>()->lookup(field).value_or(Value::nil());
           fetch();
-        case ValueType::Refcell:
+        case ValueType::Ref:
           if (field.type == ValueType::String and Str{ field.as_object<ObjectString>()->data } == "val") [[likely]] {
-            R[A] = target.as_object<ObjectRefcell>()->val;
+            R[A] = target.as_object<ObjectRef>()->val;
             fetch();
           }
-          return_error("field error: refcell has no field '{}'", field.to_string());
+          return_error("field error: ref has no field '{}'", field.to_string());
         case ValueType::Pair:
           if (field.type == ValueType::String) [[likely]] {
             auto name = Str{ field.as_object<ObjectString>()->data };
@@ -392,7 +392,7 @@ auto Vm::execute() -> RuntimeResult<Value> {
       fetch();
     }
     when(Jnn) {
-      if (R[A].type != ValueType::Null) {
+      if (R[A].type != ValueType::Nil) {
         jump();
       }
 
@@ -496,16 +496,16 @@ auto Vm::execute() -> RuntimeResult<Value> {
       collect();
       fetch();
     }
-    when(NewRefcell) {
-      R[A] = Value::from(gc.create<ObjectRefcell>(R[B]));
+    when(NewRef) {
+      R[A] = Value::from(gc.create<ObjectRef>(R[B]));
       collect();
       fetch();
     }
-    when(SetRefcell) {
-      if (R[A].type != ValueType::Refcell) [[unlikely]] {
+    when(SetRef) {
+      if (R[A].type != ValueType::Ref) [[unlikely]] {
         return_error("type error: cannot assign to value of type {}", R[A].type_name());
       }
-      R[A].as_object<ObjectRefcell>()->val = R[B];
+      R[A].as_object<ObjectRef>()->val = R[B];
       fetch();
     }
     when(Closure) {
@@ -589,8 +589,8 @@ auto Gc::destroy(Object* obj) -> void {
   print("{:p} destroy", static_cast<void*>(obj));
 
   switch (obj->type) {
-    case Object::Type::Refcell:
-      mem.release(Value::from(obj).as_object<ObjectRefcell>()->destroy(&mem));
+    case Object::Type::Ref:
+      mem.release(Value::from(obj).as_object<ObjectRef>()->destroy(&mem));
       return;
     case Object::Type::Pair:
       mem.release(Value::from(obj).as_object<ObjectPair>()->destroy(&mem));
@@ -673,7 +673,7 @@ auto Vm::collect() -> void {
   for (const auto& frame : std::span{ frames.data(), next_frame }) {
     nextreg = std::max(nextreg, frame.regs + frame.fn->proto->peakreg);
   }
-  std::fill(nextreg, stack.end(), Value::null());
+  std::fill(nextreg, stack.end(), Value::nil());
 }
 
 auto Gc::sweep() -> void {
@@ -700,8 +700,8 @@ auto Gc::blacken(Object* obj) -> void {
   print("{:p} blacken", static_cast<void*>(obj));
 
   switch (obj->type) {
-    case Object::Type::Refcell:
-      mark(Value::from(obj).as_object<ObjectRefcell>()->val);
+    case Object::Type::Ref:
+      mark(Value::from(obj).as_object<ObjectRef>()->val);
       break;
     case Object::Type::Pair: {
       const auto* pair = Value::from(obj).as_object<ObjectPair>();
@@ -755,12 +755,12 @@ auto Gc::blacken(Object* obj) -> void {
 
 auto Gc::mark(Value value) -> void {
   switch (value.type) {
-    case ValueType::Null:
+    case ValueType::Nil:
     case ValueType::Real:
     case ValueType::Integer:
     case ValueType::Boolean:
       return;
-    case ValueType::Refcell:
+    case ValueType::Ref:
     case ValueType::Pair:
     case ValueType::Vector:
     case ValueType::VectorNode:

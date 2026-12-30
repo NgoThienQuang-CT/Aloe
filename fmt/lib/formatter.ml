@@ -237,7 +237,7 @@ and format_stmt state stmt =
 and format_expr state expr =
   let { id; desc; span } = expr in
   match desc with
-  | ExprNull -> Text "null"
+  | ExprNil -> Text "nil"
   | ExprBool true -> Text "true"
   | ExprBool false -> Text "false"
   | ExprInt int -> Text int
@@ -246,7 +246,7 @@ and format_expr state expr =
   | ExprTag tag -> Text (":" ^ tag)
   | ExprExtern ext -> Text ("@" ^ ext)
   | ExprSymbol sym -> Text sym
-  | ExprRefcell expr -> Nodes [ Text "ref "; expr |> format_expr state ]
+  | ExprRef expr -> Nodes [ Text "ref "; expr |> format_expr state ]
   | ExprPair [ expr ] -> Nodes [ Text "("; expr |> format_expr state; Text ")" ]
   | ExprPair elts -> elts |> format_expr_list state ~id ~ltoken:"(" ~rtoken:")"
   | ExprVector elts -> elts |> format_expr_list state ~id ~ltoken:"[" ~rtoken:"]"

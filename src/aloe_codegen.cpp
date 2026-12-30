@@ -162,7 +162,7 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
           case 1:
             return scope.proto.write_iabc(OpCode::LoadBool, dest, e.value, 0x00, span);
           default:
-            return scope.proto.write_iabc(OpCode::LoadNull, dest, 0x00, 0x00, span);
+            return scope.proto.write_iabc(OpCode::LoadNil, dest, 0x00, 0x00, span);
         }
       },
       [&](const Expr::Integer& e) -> CompileResult<Unit> {
@@ -193,9 +193,9 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
         auto kidx = unwrap(crate.push_const(String{ text(expr) }, span));
         return scope.proto.write_iabx(OpCode::LoadNative, dest, kidx, span);
       },
-      [&](const Expr::Refcell& e) -> CompileResult<Unit> {
+      [&](const Expr::Ref& e) -> CompileResult<Unit> {
         unwrap(generate_expr(scope, e.expr, dest));
-        return scope.proto.write_iabc(OpCode::NewRefcell, dest, dest, 0x00, span);
+        return scope.proto.write_iabc(OpCode::NewRef, dest, dest, 0x00, span);
       },
       [&](const Expr::Infix& e) -> CompileResult<Unit> {
         auto regular = [&](OpCode op, bool swap = false) -> CompileResult<Unit> {
@@ -271,10 +271,10 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
         auto end_jump = scope.proto.write_jump(OpCode::Jmp, 0x00, span);
         unwrap(scope.proto.patch_jump(alt_jump, span));
 
-        //> no else, false condition lead to null, no panic
+        //> no else, false condition lead to nil, no panic
         switch (e.else_) {
           case ExprIdx::None:
-            scope.proto.write_iabc(OpCode::LoadNull, dest, 0x00, 0x00, span);
+            scope.proto.write_iabc(OpCode::LoadNil, dest, 0x00, 0x00, span);
             break;
           default:
             unwrap(scope.into_block([&] { return generate_expr(scope, e.else_, dest, tail); }));
@@ -313,7 +313,7 @@ auto CodeGenerator::generate_expr(FnScope& scope, ExprIdx expr, U8 dest, bool ta
 
           switch (e.fallback) {
             case ExprIdx::None:
-              scope.proto.write_iabc(OpCode::LoadNull, dest, 0x00, 0x00, span);
+              scope.proto.write_iabc(OpCode::LoadNil, dest, 0x00, 0x00, span);
               break;
             default:
               unwrap(generate_expr(scope, e.fallback, dest, tail));
@@ -563,7 +563,7 @@ auto CodeGenerator::generate_stmt(FnScope& scope, StmtIdx stmt, U8 dest, bool ta
           unwrap(generate_expr(scope, s.target, target));
           auto val = unwrap(scope.reg_alloc(pool.at(s.expr).span));
           unwrap(generate_expr(scope, s.expr, val));
-          return scope.proto.write_iabc(OpCode::SetRefcell, target, val, 0x00, span);
+          return scope.proto.write_iabc(OpCode::SetRef, target, val, 0x00, span);
         });
       },
     },
@@ -574,7 +574,7 @@ auto CodeGenerator::generate_stmt(FnScope& scope, StmtIdx stmt, U8 dest, bool ta
 auto CodeGenerator::generate_stmt_list(FnScope& scope, StmtExt stmt_list, U8 dest, Span span, bool tail) -> CompileResult<Unit> {
   auto list = pool.at(stmt_list);
   if (list.empty()) {
-    return scope.proto.write_iabc(OpCode::LoadNull, dest, 0x00, 0x00, span);
+    return scope.proto.write_iabc(OpCode::LoadNil, dest, 0x00, 0x00, span);
   }
 
   for (auto stmt : list.first(list.size() - 1)) {
@@ -590,7 +590,7 @@ auto CodeGenerator::generate_stmt_list(FnScope& scope, StmtExt stmt_list, U8 des
         return Unit{};
       },
       [&](const auto&) -> CompileResult<Unit> {  //>
-        return scope.proto.write_iabc(OpCode::LoadNull, dest, 0x00, 0x00, last_span);
+        return scope.proto.write_iabc(OpCode::LoadNil, dest, 0x00, 0x00, last_span);
       },
     },
     type

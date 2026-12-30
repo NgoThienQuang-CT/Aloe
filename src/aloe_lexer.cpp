@@ -35,7 +35,7 @@ auto token_lexeme(TokenType type) -> Str {
     case 'l':
       return check(1, "et", TokenType::Let);
     case 'n':
-      return check(1, "ull", TokenType::Null);
+      return check(1, "il", TokenType::Nil);
     case 'o':
       switch (symbol.size()) {
         case 2:
@@ -433,7 +433,7 @@ auto Lexer::can_insert_semi_after(Token token) -> bool {
     TokenType::Integer,
     TokenType::Double,
     TokenType::String,
-    TokenType::Null,
+    TokenType::Nil,
     TokenType::True,
     TokenType::False,
     TokenType::Rparen,

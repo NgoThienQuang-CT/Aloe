@@ -384,8 +384,8 @@ auto Parser::parse_field(ExprIdx lhs) -> CompileResult<ExprIdx> {
 
 auto Parser::parse_existential(ExprIdx lhs) -> CompileResult<ExprIdx> {
   auto q    = unwrap(advance());
-  auto null = ast.push(Expr::Atom{ .value = std::numeric_limits<U8>::max() }, q.span);
-  return ast.push(Expr::Infix{ .op = InfixOp::Neq, .lhs = lhs, .rhs = null }, Span::join(ast.at(lhs).span, q.span));
+  auto nil = ast.push(Expr::Atom{ .value = std::numeric_limits<U8>::max() }, q.span);
+  return ast.push(Expr::Infix{ .op = InfixOp::Neq, .lhs = lhs, .rhs = nil }, Span::join(ast.at(lhs).span, q.span));
 }
 
 auto Parser::parse_pipeline(ExprIdx lhs) -> CompileResult<ExprIdx> {
@@ -419,7 +419,7 @@ auto Parser::parse_pipeline(ExprIdx lhs) -> CompileResult<ExprIdx> {
 
 auto Parser::parse_primary() -> CompileResult<ExprIdx> {
   switch (peek().type) {
-    case TokenType::Null: {
+    case TokenType::Nil: {
       auto token = unwrap(advance());
       return ast.push(Expr::Atom{ .value = std::numeric_limits<U8>::max() }, token.span);
     }
@@ -457,7 +457,7 @@ auto Parser::parse_primary() -> CompileResult<ExprIdx> {
     case TokenType::Not:
       return parse_prefix();
     case TokenType::Ref:
-      return parse_refcell();
+      return parse_ref();
     case TokenType::Lcurly:
       return parse_sequence();
     case TokenType::If:
@@ -505,10 +505,10 @@ auto Parser::parse_prefix() -> CompileResult<ExprIdx> {
   );
 }
 
-auto Parser::parse_refcell() -> CompileResult<ExprIdx> {
+auto Parser::parse_ref() -> CompileResult<ExprIdx> {
   auto ref_token = unwrap(advance());
   auto expr      = unwrap(parse_expr());
-  return ast.push(Expr::Refcell{ .expr = expr }, Span::join(ref_token.span, ast.at(expr).span));
+  return ast.push(Expr::Ref{ .expr = expr }, Span::join(ref_token.span, ast.at(expr).span));
 }
 
 auto Parser::parse_pair() -> CompileResult<ExprIdx> {

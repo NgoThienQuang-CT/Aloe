@@ -7,7 +7,7 @@ auto ObjectVectorNode::create(Memory* mem) -> Node* {
   auto* node = mem->acquire<Node>();
 
   node->obj = { .type = Object::Type::VectorNode };
-  node->children.fill(Value::null());
+  node->children.fill(Value::nil());
 
   return node;
 }
@@ -202,7 +202,7 @@ auto ObjectVector::pop(Gc* gc) const -> std::optional<ObjectVector*> {
         default: {
           auto* new_tail = tail->clone(gc);
 
-          (*new_tail)[(size - 1) & mask] = Value::null();
+          (*new_tail)[(size - 1) & mask] = Value::nil();
           return gc->create<ObjectVector>(size - 1, shift, root, new_tail);
         }
       }
@@ -230,7 +230,7 @@ auto ObjectVector::pop_tail(Gc* gc, U8 level, const Node* parent) const -> Node*
   }
   else {
     auto* new_node         = parent->clone(gc);
-    (*new_node)[sub_index] = Value::null();
+    (*new_node)[sub_index] = Value::nil();
     return new_node;
   }
 }

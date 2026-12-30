@@ -16,7 +16,7 @@ auto test_vm() -> aloe::Vm& {
     auto vm = aloe::Vm{};
     vm.define("test_add2", 2, [](aloe::State*, aloe::Args args) -> aloe::Result<aloe::Value> {
       return aloe::aux::check(args, aloe::Type::Integer, aloe::Type::Integer).transform([&](aloe::Unit) {
-        return aloe::value_integer(args[0].as_i64() + args[1].as_i64());
+        return aloe::aux::integer(args[0].as_i64() + args[1].as_i64());
       });
     });
     return vm;
@@ -30,9 +30,9 @@ static ut::suite<"lang"> lang_suite = [] {
   using namespace ut;
 
   "primitive"_test = [] {
-    "null"_test = [] {
-      auto result = test_vm().eval("null");
-      expect(result.has_value() and result->to_string() == "null");
+    "nil"_test = [] {
+      auto result = test_vm().eval("nil");
+      expect(result.has_value() and result->to_string() == "nil");
     };
 
     "bool"_test = [] {
@@ -231,15 +231,15 @@ static ut::suite<"lang"> lang_suite = [] {
       }
     };
 
-    "refcell"_test = [] {
+    "ref"_test = [] {
       Test tests[]{
         {
           .input    = "ref 1",
-          .expected = "<refcell>",
+          .expected = "<ref>",
         },
         {
-          .input    = "ref null",
-          .expected = "<refcell>",
+          .input    = "ref nil",
+          .expected = "<ref>",
         },
       };
 
@@ -348,7 +348,7 @@ static ut::suite<"lang"> lang_suite = [] {
           .expected = "true",
         },
         {
-          .input    = "!null",
+          .input    = "!nil",
           .expected = "true",
         },
         {
@@ -376,7 +376,7 @@ static ut::suite<"lang"> lang_suite = [] {
           .expected = "false",
         },
         {
-          .input    = "!!null",
+          .input    = "!!nil",
           .expected = "false",
         },
         {
@@ -524,11 +524,11 @@ static ut::suite<"lang"> lang_suite = [] {
           .expected = "true",
         },
         {
-          .input    = "null == null",
+          .input    = "nil == nil",
           .expected = "true",
         },
         {
-          .input    = "null == false",
+          .input    = "nil == false",
           .expected = "false",
         },
         {
@@ -634,11 +634,11 @@ static ut::suite<"lang"> lang_suite = [] {
           .expected = "42",
         },
         {
-          .input    = "null or 42",
+          .input    = "nil or 42",
           .expected = "42",
         },
         {
-          .input    = "null orelse 42",
+          .input    = "nil orelse 42",
           .expected = "42",
         },
         {
@@ -658,8 +658,8 @@ static ut::suite<"lang"> lang_suite = [] {
           .expected = "false",
         },
         {
-          .input    = "null and (1 / 0)",
-          .expected = "null",
+          .input    = "nil and (1 / 0)",
+          .expected = "nil",
         },
         {
           .input    = "true or (1 / 0)",
@@ -715,7 +715,7 @@ static ut::suite<"lang"> lang_suite = [] {
         },
         {
           .input    = R"(#{ a: 1 }["missing"])",
-          .expected = "null",
+          .expected = "nil",
         },
         {
           .input    = "#{ 1: 2 }[1]",
@@ -745,7 +745,7 @@ static ut::suite<"lang"> lang_suite = [] {
         },
         {
           .input    = "#{ a: 1 }.missing",
-          .expected = "null",
+          .expected = "nil",
         },
         {
           .input    = "#{ a: #{ b: 2 } }.a.b",
@@ -782,7 +782,7 @@ static ut::suite<"lang"> lang_suite = [] {
     "existential"_test = [] {
       Test tests[]{
         {
-          .input    = "null?",
+          .input    = "nil?",
           .expected = "false",
         },
         {
@@ -822,7 +822,7 @@ static ut::suite<"lang"> lang_suite = [] {
           .expected = "false",
         },
         {
-          .input    = "#{ a: null }.a?",
+          .input    = "#{ a: nil }.a?",
           .expected = "false",
         },
       };
@@ -1025,15 +1025,15 @@ static ut::suite<"lang"> lang_suite = [] {
         .expected = "false",
       },
       {
-        .input    = "null or true orelse 42",
+        .input    = "nil or true orelse 42",
         .expected = "true",
       },
       {
-        .input    = "null orelse null orelse 42",
+        .input    = "nil orelse nil orelse 42",
         .expected = "42",
       },
       {
-        .input    = "null orelse 1 + 2",
+        .input    = "nil orelse 1 + 2",
         .expected = "3",
       },
       {
@@ -1045,7 +1045,7 @@ static ut::suite<"lang"> lang_suite = [] {
         .expected = "true",
       },
       {
-        .input    = "!null?",
+        .input    = "!nil?",
         .expected = "true",
       },
       {
@@ -1053,7 +1053,7 @@ static ut::suite<"lang"> lang_suite = [] {
         .expected = "false",
       },
       {
-        .input    = "null? == false",
+        .input    = "nil? == false",
         .expected = "true",
       },
       {
@@ -1096,7 +1096,7 @@ static ut::suite<"lang"> lang_suite = [] {
     Test tests[]{
       {
         .input    = "{}",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = "{ 1 }",
@@ -1112,7 +1112,7 @@ static ut::suite<"lang"> lang_suite = [] {
       },
       {
         .input    = "{ 1; {} }",
-        .expected = "null",
+        .expected = "nil",
       },
     };
 
@@ -1146,7 +1146,7 @@ static ut::suite<"lang"> lang_suite = [] {
       },
       {
         .input    = "{ let a = 1 }",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = "let f = |x| x + 1; f(1)",
@@ -1178,7 +1178,7 @@ static ut::suite<"lang"> lang_suite = [] {
       },
       {
         .input    = "{ let (a, b) = (1, 2) }",
-        .expected = "null",
+        .expected = "nil",
       },
     };
 
@@ -1203,12 +1203,12 @@ static ut::suite<"lang"> lang_suite = [] {
         .expected = "aloe",
       },
       {
-        .input    = "let x = ref 1; x := null; x.val",
-        .expected = "null",
+        .input    = "let x = ref 1; x := nil; x.val",
+        .expected = "nil",
       },
       {
         .input    = "let x = ref 1; { x := 2 }",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = "let obj = #{ count: ref 1 }; obj.count := obj.count.val + 2; obj.count.val",
@@ -1246,11 +1246,11 @@ static ut::suite<"lang"> lang_suite = [] {
       },
       {
         .input    = "if false { 1 }",
-        .expected = "null",
+        .expected = "nil",
       },
       {
-        .input    = "if null { 1 }",
-        .expected = "null",
+        .input    = "if nil { 1 }",
+        .expected = "nil",
       },
       {
         .input    = "if 0 { 1 }",
@@ -1296,7 +1296,7 @@ static ut::suite<"lang"> lang_suite = [] {
     Test tests[]{
       {
         .input    = "case 1 {}",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = "case 1 { else -> 2 }",
@@ -1308,7 +1308,7 @@ static ut::suite<"lang"> lang_suite = [] {
       },
       {
         .input    = "case 3 { when 1 -> 1; when 2 -> 2 }",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = "case :ok { when :err -> 0; when :ok -> 1 }",
@@ -1320,7 +1320,7 @@ static ut::suite<"lang"> lang_suite = [] {
       },
       {
         .input    = "case { when false -> 1; when false -> 2 }",
-        .expected = "null",
+        .expected = "nil",
       },
       {
         .input    = "case { when false -> 1; else -> 2 }",
@@ -1590,7 +1590,7 @@ static ut::suite<"lang"> lang_suite = [] {
         },
         {
           .input    = "(ref 1).foo",
-          .expected = "refcell has no field 'foo'",
+          .expected = "ref has no field 'foo'",
         },
         {
           .input    = "(1, 2).foo",

@@ -21,7 +21,7 @@ struct Crate {
   Slice<Proto> protos;
 
   Status status = Status::Loading;
-  Value  shared = Value::null();
+  Value  shared = Value::nil();
 };
 
 class Cargo {

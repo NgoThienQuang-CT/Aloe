@@ -31,7 +31,7 @@
     | "if" -> IF
     | "let" -> LET
     | "ref" -> REF
-    | "null" -> NULL
+    | "nil" -> NIL
     | "or" -> OR
     | "orelse" -> ORELSE
     | "true" -> TRUE
@@ -121,7 +121,7 @@ and read_string buf = parse
     | _ -> true
 
   let can_insert_semi_after = function
-    | SYMBOL _ | EXTERN _ | TAG _ | INTEGER _ | DOUBLE _ | STRING _ | NULL | TRUE
+    | SYMBOL _ | EXTERN _ | TAG _ | INTEGER _ | DOUBLE _ | STRING _ | NIL | TRUE
     | FALSE | RPAREN | RCURLY | RBRACK | QUESTION ->
         true
     | _ -> false

@@ -33,7 +33,7 @@ struct Script {
 auto initialize(aloe::Vm& vm) -> void {
   vm.define("add2", 2, [](aloe::State*, aloe::Args args) -> aloe::Result<aloe::Value> {
     return aloe::aux::check(args, aloe::Type::Integer, aloe::Type::Integer).transform([&](aloe::Unit) {
-      return aloe::value_integer(args[0].as_i64() + args[1].as_i64());
+      return aloe::aux::integer(args[0].as_i64() + args[1].as_i64());
     });
   });
 
@@ -73,14 +73,14 @@ static ut::suite<"api"> api_suite = [] {
       auto vm = aloe::Vm{};
 
       int count = 0;
-      vm.define("tick", 0, [&count](aloe::State*, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::value_integer(++count); });
+      vm.define("tick", 0, [&count](aloe::State*, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::aux::integer(++count); });
 
       auto t1 = vm.eval("@tick()");
       auto t2 = vm.eval("@tick()");
       expect(t1.has_value() and t1->as_i64() == 1);
       expect(t2.has_value() and t2->as_i64() == 2);
 
-      vm.define("tick", 0, [](aloe::State*, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::value_integer(999); });
+      vm.define("tick", 0, [](aloe::State*, aloe::Args) -> aloe::Result<aloe::Value> { return aloe::aux::integer(999); });
 
       auto t3 = vm.eval("@tick()");
       expect(t3.has_value() and t3->as_i64() == 999);
@@ -116,7 +116,7 @@ static ut::suite<"api"> api_suite = [] {
   "value"_test = [] {
     "basic"_test = [] {
       auto vm = aloe::Vm{};
-      auto i  = aloe::value_integer(69);
+      auto i  = aloe::aux::integer(69);
 
       const struct {
         aloe::Value val;
@@ -125,67 +125,67 @@ static ut::suite<"api"> api_suite = [] {
         aloe::Str   text;
       } tests[] = {
         {
-          .val       = aloe::value_null(),
-          .type      = aloe::Type::Null,
-          .type_name = "null",
-          .text      = "null",
+          .val       = aloe::aux::nil(),
+          .type      = aloe::Type::Nil,
+          .type_name = "nil",
+          .text      = "nil",
         },
         {
-          .val       = aloe::value_boolean(true),
+          .val       = aloe::aux::boolean(true),
           .type      = aloe::Type::Boolean,
           .type_name = "boolean",
           .text      = "true",
         },
         {
-          .val       = aloe::value_boolean(false),
+          .val       = aloe::aux::boolean(false),
           .type      = aloe::Type::Boolean,
           .type_name = "boolean",
           .text      = "false",
         },
         {
-          .val       = aloe::value_integer(0),
+          .val       = aloe::aux::integer(0),
           .type      = aloe::Type::Integer,
           .type_name = "integer",
           .text      = "0",
         },
         {
-          .val       = aloe::value_real(3.14),
+          .val       = aloe::aux::real(3.14),
           .type      = aloe::Type::Real,
           .type_name = "real",
           .text      = "3.14",
         },
         {
-          .val       = vm.make_string(""),
+          .val       = vm.new_string(""),
           .type      = aloe::Type::String,
           .type_name = "string",
           .text      = "",
         },
         {
-          .val       = vm.make_string("aloe"),
+          .val       = vm.new_string("aloe"),
           .type      = aloe::Type::String,
           .type_name = "string",
           .text      = "aloe",
         },
         {
-          .val       = vm.make_refcell(i),
-          .type      = aloe::Type::Refcell,
-          .type_name = "refcell",
-          .text      = "<refcell>",
+          .val       = vm.new_ref(i),
+          .type      = aloe::Type::Ref,
+          .type_name = "ref",
+          .text      = "<ref>",
         },
         {
-          .val       = vm.make_pair(i, i),
+          .val       = vm.new_pair(i, i),
           .type      = aloe::Type::Pair,
           .type_name = "pair",
           .text      = "(69, 69)",
         },
         {
-          .val       = vm.make_vector(),
+          .val       = vm.new_vector(),
           .type      = aloe::Type::Vector,
           .type_name = "vector",
           .text      = "[]",
         },
         {
-          .val       = vm.make_hash(),
+          .val       = vm.new_hash(),
           .type      = aloe::Type::Hash,
           .type_name = "hash",
           .text      = "#{}",
@@ -204,8 +204,8 @@ static ut::suite<"api"> api_suite = [] {
       initialize(vm);
 
       constexpr aloe::Type types[] = {
-        aloe::Type::Null,     aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::Real,   aloe::Type::String,
-        aloe::Type::Function, aloe::Type::Refcell, aloe::Type::Pair,    aloe::Type::Vector, aloe::Type::Hash,
+        aloe::Type::Nil,     aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::Real,   aloe::Type::String,
+        aloe::Type::Function, aloe::Type::Ref, aloe::Type::Pair,    aloe::Type::Vector, aloe::Type::Hash,
       };
 
       const struct {
@@ -213,39 +213,39 @@ static ut::suite<"api"> api_suite = [] {
         aloe::Type  type;
       } tests[] = {
         {
-          .val  = aloe::value_null(),
-          .type = aloe::Type::Null,
+          .val  = aloe::aux::nil(),
+          .type = aloe::Type::Nil,
         },
         {
-          .val  = aloe::value_boolean(false),
+          .val  = aloe::aux::boolean(false),
           .type = aloe::Type::Boolean,
         },
         {
-          .val  = aloe::value_integer(42),
+          .val  = aloe::aux::integer(42),
           .type = aloe::Type::Integer,
         },
         {
-          .val  = aloe::value_real(-12.25),
+          .val  = aloe::aux::real(-12.25),
           .type = aloe::Type::Real,
         },
         {
-          .val  = vm.make_string("abc"),
+          .val  = vm.new_string("abc"),
           .type = aloe::Type::String,
         },
         {
-          .val  = vm.make_refcell(aloe::value_integer(42)),
-          .type = aloe::Type::Refcell,
+          .val  = vm.new_ref(aloe::aux::integer(42)),
+          .type = aloe::Type::Ref,
         },
         {
-          .val  = vm.make_pair(aloe::value_integer(42), vm.make_string("abc")),
+          .val  = vm.new_pair(aloe::aux::integer(42), vm.new_string("abc")),
           .type = aloe::Type::Pair,
         },
         {
-          .val  = vm.make_vector(),
+          .val  = vm.new_vector(),
           .type = aloe::Type::Vector,
         },
         {
-          .val  = vm.make_hash(),
+          .val  = vm.new_hash(),
           .type = aloe::Type::Hash,
         },
         {
@@ -281,11 +281,11 @@ static ut::suite<"api"> api_suite = [] {
         bool        expected;
       } bool_tests[] = {
         {
-          .val      = aloe::value_boolean(false),
+          .val      = aloe::aux::boolean(false),
           .expected = false,
         },
         {
-          .val      = aloe::value_boolean(true),
+          .val      = aloe::aux::boolean(true),
           .expected = true,
         },
       };
@@ -299,24 +299,24 @@ static ut::suite<"api"> api_suite = [] {
         aloe::I64   expected;
       } int_tests[] = {
         {
-          .val      = aloe::value_integer(0),
+          .val      = aloe::aux::integer(0),
           .expected = 0,
         },
         {
-          .val      = aloe::value_integer(1),
+          .val      = aloe::aux::integer(1),
           .expected = 1,
         },
         {
-          .val      = aloe::value_integer(-1),
+          .val      = aloe::aux::integer(-1),
           .expected = -1,
         },
-        { .val = aloe::value_integer(42), .expected = 42 },
+        { .val = aloe::aux::integer(42), .expected = 42 },
         {
-          .val      = aloe::value_integer(std::numeric_limits<aloe::I64>::max()),
+          .val      = aloe::aux::integer(std::numeric_limits<aloe::I64>::max()),
           .expected = std::numeric_limits<aloe::I64>::max(),
         },
         {
-          .val      = aloe::value_integer(std::numeric_limits<aloe::I64>::min()),
+          .val      = aloe::aux::integer(std::numeric_limits<aloe::I64>::min()),
           .expected = std::numeric_limits<aloe::I64>::min(),
         },
       };
@@ -330,23 +330,23 @@ static ut::suite<"api"> api_suite = [] {
         aloe::F64   expected;
       } real_tests[] = {
         {
-          .val      = aloe::value_real(0.0),
+          .val      = aloe::aux::real(0.0),
           .expected = 0.0,
         },
         {
-          .val      = aloe::value_real(-12.25),
+          .val      = aloe::aux::real(-12.25),
           .expected = -12.25,
         },
         {
-          .val      = aloe::value_integer(0),
+          .val      = aloe::aux::integer(0),
           .expected = 0.0,
         },
         {
-          .val      = aloe::value_integer(42),
+          .val      = aloe::aux::integer(42),
           .expected = 42.0,
         },
         {
-          .val      = aloe::value_integer(-7),
+          .val      = aloe::aux::integer(-7),
           .expected = -7.0,
         },
       };
@@ -360,15 +360,15 @@ static ut::suite<"api"> api_suite = [] {
         aloe::Str   expected;
       } str_tests[] = {
         {
-          .val      = vm.make_string(""),
+          .val      = vm.new_string(""),
           .expected = "",
         },
         {
-          .val      = vm.make_string("abc"),
+          .val      = vm.new_string("abc"),
           .expected = "abc",
         },
         {
-          .val      = vm.make_string("a\nb\tc"),
+          .val      = vm.new_string("a\nb\tc"),
           .expected = "a\nb\tc",
         },
       };
@@ -388,7 +388,7 @@ static ut::suite<"api"> api_suite = [] {
       expect(!empty.valid());
 
       auto vm = aloe::Vm{};
-      auto h  = vm.make_handle(vm.make_string("temp"));
+      auto h  = vm.new_handle(vm.new_string("temp"));
       expect(h.valid());
       expect(h.value()->as_str() == "temp");
       h.reset();
@@ -402,7 +402,7 @@ static ut::suite<"api"> api_suite = [] {
       aloe::Handle h;
       {
         auto vm = aloe::Vm{};
-        h       = vm.make_handle(vm.make_string("ephemeral"));
+        h       = vm.new_handle(vm.new_string("ephemeral"));
         expect(h.valid());
         expect(h.value()->as_str() == "ephemeral");
       }
@@ -415,13 +415,13 @@ static ut::suite<"api"> api_suite = [] {
     "move"_test = [] {
       auto vm = aloe::Vm{};
 
-      auto h1 = vm.make_handle(vm.make_string("first"));
+      auto h1 = vm.new_handle(vm.new_string("first"));
       auto h2 = std::move(h1);
       expect(!h1.valid());
       expect(h2.valid());
       expect(h2.value()->as_str() == "first");
 
-      auto h3 = vm.make_handle(vm.make_string("second"));
+      auto h3 = vm.new_handle(vm.new_string("second"));
       h3      = std::move(h2);
       expect(!h2.valid());
       expect(h3.valid());
@@ -432,10 +432,10 @@ static ut::suite<"api"> api_suite = [] {
       auto vm = aloe::Vm{};
       initialize(vm);
 
-      auto str_handle = vm.make_handle(vm.make_string("survivor"));
+      auto str_handle = vm.new_handle(vm.new_string("survivor"));
       auto fn_res     = vm.eval("let base = 67; |x| base + x");
       expect(fn_res.has_value());
-      auto fn_handle = vm.make_handle(*fn_res);
+      auto fn_handle = vm.new_handle(*fn_res);
 
       for (int i = 0; i < 200; i++) {
         auto res = vm.eval("let f = |a, b| a ++ b; f(\"hello_\", \"world\")");
@@ -443,7 +443,7 @@ static ut::suite<"api"> api_suite = [] {
       }
 
       expect(str_handle.value()->as_str() == "survivor");
-      auto out = vm.call(*fn_handle.value(), aloe::value_integer(2));
+      auto out = vm.call(*fn_handle.value(), aloe::aux::integer(2));
       expect(out.has_value() and out->as_f64() == 69);
     };
   };
@@ -453,20 +453,20 @@ static ut::suite<"api"> api_suite = [] {
       auto vm = aloe::Vm{};
       initialize(vm);
 
-      auto closure = vm.make_handle(*vm.eval("|a, b| a + b"));
-      auto sum     = vm.call(*closure.value(), aloe::value_integer(2), aloe::value_integer(3));
+      auto closure = vm.new_handle(*vm.eval("|a, b| a + b"));
+      auto sum     = vm.call(*closure.value(), aloe::aux::integer(2), aloe::aux::integer(3));
       expect(sum.has_value() and sum->as_i64() == 5);
 
-      auto native = vm.make_handle(*vm.eval("@add2"));
-      auto nsum   = vm.call(*native.value(), aloe::value_integer(10), aloe::value_integer(4));
+      auto native = vm.new_handle(*vm.eval("@add2"));
+      auto nsum   = vm.call(*native.value(), aloe::aux::integer(10), aloe::aux::integer(4));
       expect(nsum.has_value() and nsum->as_i64() == 14);
 
-      auto zero = vm.make_handle(*vm.eval("|| 42"));
+      auto zero = vm.new_handle(*vm.eval("|| 42"));
       auto zres = vm.call(*zero.value());
       expect(zres.has_value() and zres->as_i64() == 42);
 
-      auto adder = vm.make_handle(*vm.eval("let k = 100; |x| x + k"));
-      auto ares  = vm.call(*adder.value(), aloe::value_integer(23));
+      auto adder = vm.new_handle(*vm.eval("let k = 100; |x| x + k"));
+      auto ares  = vm.call(*adder.value(), aloe::aux::integer(23));
       expect(ares.has_value() and ares->as_i64() == 123);
     };
 
@@ -481,10 +481,10 @@ static ut::suite<"api"> api_suite = [] {
       }
       source += "| " + body;
 
-      auto                     fn = vm.make_handle(*vm.eval(source));
+      auto                     fn = vm.new_handle(*vm.eval(source));
       std::vector<aloe::Value> args;
       for (aloe::I64 i = 1; i <= 18; i++) {
-        args.push_back(aloe::value_integer(i));
+        args.push_back(aloe::aux::integer(i));
       }
 
       auto res = vm.call(*fn.value(), aloe::Args{ args });
@@ -511,11 +511,11 @@ static ut::suite<"api"> api_suite = [] {
       auto vm = aloe::Vm{};
 
       Script mod{ "aloe_api_test_mod.aloe", "let v = 7\nv * 6" };
-      auto   require_fn = vm.make_handle(*vm.eval("@require"));
-      auto   res        = vm.call(*require_fn.value(), vm.make_string(mod.path.string()));
+      auto   require_fn = vm.new_handle(*vm.eval("@require"));
+      auto   res        = vm.call(*require_fn.value(), vm.new_string(mod.path.string()));
       expect(res.has_value() and res->as_i64() == 42);
 
-      auto cached = vm.call(*require_fn.value(), vm.make_string(mod.path.string()));
+      auto cached = vm.call(*require_fn.value(), vm.new_string(mod.path.string()));
       expect(cached.has_value() and cached->as_i64() == 42);
     };
 
@@ -523,11 +523,11 @@ static ut::suite<"api"> api_suite = [] {
       auto vm = aloe::Vm{};
       initialize(vm);
 
-      auto closure    = vm.make_handle(*vm.eval("|a, b| a + b"));
-      auto native     = vm.make_handle(*vm.eval("@add2"));
-      auto bad_type   = vm.call(aloe::value_integer(1));
-      auto bad_arity1 = vm.call(*closure.value(), aloe::value_integer(1));
-      auto bad_arity2 = vm.call(*native.value(), aloe::value_integer(1));
+      auto closure    = vm.new_handle(*vm.eval("|a, b| a + b"));
+      auto native     = vm.new_handle(*vm.eval("@add2"));
+      auto bad_type   = vm.call(aloe::aux::integer(1));
+      auto bad_arity1 = vm.call(*closure.value(), aloe::aux::integer(1));
+      auto bad_arity2 = vm.call(*native.value(), aloe::aux::integer(1));
 
       expect(!bad_type.has_value() and bad_type.error().contains("type error: cannot call value of type integer"));
       expect(!bad_arity1.has_value() and bad_arity1.error().contains("arity error: expected 2 arguments, got 1"));
@@ -553,7 +553,7 @@ static ut::suite<"api"> api_suite = [] {
       expect(fn.has_value());
 
       std::vector<aloe::Value> args = {
-        aloe::value_null(), aloe::value_boolean(true), aloe::value_integer(42), vm.make_string("tok"), *fn,
+        aloe::aux::nil(), aloe::aux::boolean(true), aloe::aux::integer(42), vm.new_string("tok"), *fn,
       };
 
       expect(aloe::aux::check(aloe::Args{}).has_value());
@@ -561,19 +561,19 @@ static ut::suite<"api"> api_suite = [] {
       expect(!bad_zero_arity.has_value() and bad_zero_arity.error().contains("arity error: expected 0 arguments, got 5"));
 
       expect(
-        aloe::aux::check(args, aloe::Type::Null, aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function)
+        aloe::aux::check(args, aloe::Type::Nil, aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function)
           .has_value()
       );
 
-      const std::array expected = { aloe::Type::Null, aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function };
+      const std::array expected = { aloe::Type::Nil, aloe::Type::Boolean, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function };
       expect(aloe::aux::check(args, std::span<const aloe::Type>{ expected }).has_value());
 
       auto bad_type =
-        aloe::aux::check(args, aloe::Type::Null, aloe::Type::Real, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function);
-      expect(!bad_type.has_value() and bad_type.error().contains("expected (null, real, integer, string, function)"));
-      expect(!bad_type.has_value() and bad_type.error().contains("got (null, boolean, integer, string, function)"));
+        aloe::aux::check(args, aloe::Type::Nil, aloe::Type::Real, aloe::Type::Integer, aloe::Type::String, aloe::Type::Function);
+      expect(!bad_type.has_value() and bad_type.error().contains("expected (nil, real, integer, string, function)"));
+      expect(!bad_type.has_value() and bad_type.error().contains("got (nil, boolean, integer, string, function)"));
 
-      auto bad_arity = aloe::aux::check(args, aloe::Type::Null, aloe::Type::Boolean);
+      auto bad_arity = aloe::aux::check(args, aloe::Type::Nil, aloe::Type::Boolean);
       expect(!bad_arity.has_value() and bad_arity.error().contains("arity error: expected 2 arguments, got 5"));
 
       expect(aloe::aux::check(true, "ok").has_value());
@@ -622,31 +622,31 @@ static ut::suite<"api"> api_suite = [] {
   };
 
   "compounds"_test = [] {
-    "refcell"_test = [] {
+    "ref"_test = [] {
       auto vm = aloe::Vm{};
-      vm.define("test_refcell", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
-        auto c = aloe::aux::refcell(state, aloe::value_integer(42));
-        expect(c.is(aloe::Type::Refcell));
-        expect(aloe::refcell_get(c).as_i64() == 42);
+      vm.define("test_ref", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
+        auto c = aloe::aux::ref(state, aloe::aux::integer(42));
+        expect(c.is(aloe::Type::Ref));
+        expect(aloe::aux::ref_get(c).as_i64() == 42);
 
-        auto prev = aloe::refcell_set(c, aloe::aux::string(state, "abc"));
+        auto prev = aloe::aux::ref_set(c, aloe::aux::string(state, "abc"));
         expect(prev.as_i64() == 42);
-        expect(aloe::refcell_get(c).as_str() == "abc");
+        expect(aloe::aux::ref_get(c).as_str() == "abc");
         return c;
       });
 
-      auto res = vm.eval("@test_refcell()");
-      expect(res.has_value() and res->is(aloe::Type::Refcell));
-      expect(aloe::refcell_get(*res).as_str() == "abc");
+      auto res = vm.eval("@test_ref()");
+      expect(res.has_value() and res->is(aloe::Type::Ref));
+      expect(aloe::aux::ref_get(*res).as_str() == "abc");
     };
 
     "pair"_test = [] {
       auto vm = aloe::Vm{};
       vm.define("test_pair", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
-        auto p = aloe::aux::pair(state, aloe::value_integer(42), aloe::aux::string(state, "abc"));
+        auto p = aloe::aux::pair(state, aloe::aux::integer(42), aloe::aux::string(state, "abc"));
         expect(p.is(aloe::Type::Pair));
-        expect(aloe::pair_fst(p).as_i64() == 42);
-        expect(aloe::pair_snd(p).as_str() == "abc");
+        expect(aloe::aux::pair_fst(p).as_i64() == 42);
+        expect(aloe::aux::pair_snd(p).as_str() == "abc");
         return p;
       });
 
@@ -659,15 +659,15 @@ static ut::suite<"api"> api_suite = [] {
       vm.define("test_vec", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
         auto v = aloe::aux::vector(state);
         expect(v.is(aloe::Type::Vector));
-        expect(aloe::vector_size(v) == 0u);
-        expect(!aloe::vector_pop(state, v).has_value());
+        expect(aloe::aux::vector_size(v) == 0u);
+        expect(!aloe::aux::vector_pop(state, v).has_value());
 
-        v = aloe::vector_push(state, v, aloe::value_integer(1));
-        v = aloe::vector_push(state, v, aloe::value_integer(2));
-        expect(aloe::vector_size(v) == 2u);
+        v = aloe::aux::vector_push(state, v, aloe::aux::integer(1));
+        v = aloe::aux::vector_push(state, v, aloe::aux::integer(2));
+        expect(aloe::aux::vector_size(v) == 2u);
 
-        auto popped = aloe::vector_pop(state, v);
-        expect(popped.has_value() and aloe::vector_size(*popped) == 1u);
+        auto popped = aloe::aux::vector_pop(state, v);
+        expect(popped.has_value() and aloe::aux::vector_size(*popped) == 1u);
         return *popped;
       });
 
@@ -678,15 +678,15 @@ static ut::suite<"api"> api_suite = [] {
     "vector get/set"_test = [] {
       auto vm = aloe::Vm{};
       vm.define("test_vec", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
-        auto v = aloe::aux::vector(state, std::array{ aloe::value_integer(10), aloe::value_integer(20) });
-        expect(aloe::vector_get(v, 0)->as_i64() == 10);
-        expect(!aloe::vector_get(v, 2).has_value());
+        auto v = aloe::aux::vector(state, std::array{ aloe::aux::integer(10), aloe::aux::integer(20) });
+        expect(aloe::aux::vector_get(v, 0)->as_i64() == 10);
+        expect(!aloe::aux::vector_get(v, 2).has_value());
 
-        auto updated = aloe::vector_set(state, v, 1, aloe::value_integer(99));
+        auto updated = aloe::aux::vector_set(state, v, 1, aloe::aux::integer(99));
         expect(updated.has_value());
-        expect(aloe::vector_get(v, 1)->as_i64() == 20);
-        expect(aloe::vector_get(*updated, 1)->as_i64() == 99);
-        expect(!aloe::vector_set(state, v, 2, aloe::value_integer(0)).has_value());
+        expect(aloe::aux::vector_get(v, 1)->as_i64() == 20);
+        expect(aloe::aux::vector_get(*updated, 1)->as_i64() == 99);
+        expect(!aloe::aux::vector_set(state, v, 2, aloe::aux::integer(0)).has_value());
         return *updated;
       });
 
@@ -698,12 +698,12 @@ static ut::suite<"api"> api_suite = [] {
       auto vm = aloe::Vm{};
       vm.define("test_vec", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
         auto empty = aloe::aux::vector(state);
-        auto a     = aloe::aux::vector(state, std::array{ aloe::value_integer(1), aloe::value_integer(2) });
-        auto b     = aloe::aux::vector(state, std::array{ aloe::value_integer(3) });
+        auto a     = aloe::aux::vector(state, std::array{ aloe::aux::integer(1), aloe::aux::integer(2) });
+        auto b     = aloe::aux::vector(state, std::array{ aloe::aux::integer(3) });
 
-        expect(aloe::vector_size(aloe::vector_concat(state, empty, empty)) == 0u);
-        auto c = aloe::vector_concat(state, a, b);
-        expect(aloe::vector_size(c) == 3u);
+        expect(aloe::aux::vector_size(aloe::aux::vector_concat(state, empty, empty)) == 0u);
+        auto c = aloe::aux::vector_concat(state, a, b);
+        expect(aloe::aux::vector_size(c) == 3u);
         return c;
       });
 
@@ -716,40 +716,40 @@ static ut::suite<"api"> api_suite = [] {
       vm.define("test_hash", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
         auto h = aloe::aux::hash(state);
         expect(h.is(aloe::Type::Hash));
-        expect(aloe::hash_size(h) == 0u);
-        expect(!aloe::hash_lookup(h, aloe::value_integer(1)).has_value());
+        expect(aloe::aux::hash_size(h) == 0u);
+        expect(!aloe::aux::hash_lookup(h, aloe::aux::integer(1)).has_value());
 
-        h = aloe::hash_insert(state, h, aloe::value_integer(1), aloe::value_integer(10));
-        h = aloe::hash_insert(state, h, aloe::value_integer(2), aloe::value_integer(20));
-        expect(aloe::hash_size(h) == 2u);
-        expect(aloe::hash_lookup(h, aloe::value_integer(1))->as_i64() == 10);
+        h = aloe::aux::hash_insert(state, h, aloe::aux::integer(1), aloe::aux::integer(10));
+        h = aloe::aux::hash_insert(state, h, aloe::aux::integer(2), aloe::aux::integer(20));
+        expect(aloe::aux::hash_size(h) == 2u);
+        expect(aloe::aux::hash_lookup(h, aloe::aux::integer(1))->as_i64() == 10);
 
-        h = aloe::hash_insert(state, h, aloe::value_integer(1), aloe::value_integer(99));
-        expect(aloe::hash_size(h) == 2u);
-        expect(aloe::hash_lookup(h, aloe::value_integer(1))->as_i64() == 99);
+        h = aloe::aux::hash_insert(state, h, aloe::aux::integer(1), aloe::aux::integer(99));
+        expect(aloe::aux::hash_size(h) == 2u);
+        expect(aloe::aux::hash_lookup(h, aloe::aux::integer(1))->as_i64() == 99);
         return h;
       });
 
       auto res = vm.eval("@test_hash()");
-      expect(res.has_value() and aloe::hash_size(*res) == 2u);
+      expect(res.has_value() and aloe::aux::hash_size(*res) == 2u);
     };
 
     "hash remove"_test = [] {
       auto vm = aloe::Vm{};
       vm.define("test_hash", 0, [](aloe::State* state, aloe::Args) -> aloe::Result<aloe::Value> {
         auto h = aloe::aux::hash(state);
-        h      = aloe::hash_remove(state, h, aloe::value_integer(1));
-        expect(aloe::hash_size(h) == 0u);
+        h      = aloe::aux::hash_remove(state, h, aloe::aux::integer(1));
+        expect(aloe::aux::hash_size(h) == 0u);
 
-        h = aloe::hash_insert(state, h, aloe::value_integer(1), aloe::value_integer(10));
-        h = aloe::hash_insert(state, h, aloe::value_integer(2), aloe::value_integer(20));
-        h = aloe::hash_remove(state, h, aloe::value_integer(99));
-        expect(aloe::hash_size(h) == 2u);
+        h = aloe::aux::hash_insert(state, h, aloe::aux::integer(1), aloe::aux::integer(10));
+        h = aloe::aux::hash_insert(state, h, aloe::aux::integer(2), aloe::aux::integer(20));
+        h = aloe::aux::hash_remove(state, h, aloe::aux::integer(99));
+        expect(aloe::aux::hash_size(h) == 2u);
 
-        h = aloe::hash_remove(state, h, aloe::value_integer(1));
-        expect(aloe::hash_size(h) == 1u);
-        expect(!aloe::hash_lookup(h, aloe::value_integer(1)).has_value());
-        expect(aloe::hash_lookup(h, aloe::value_integer(2))->as_i64() == 20);
+        h = aloe::aux::hash_remove(state, h, aloe::aux::integer(1));
+        expect(aloe::aux::hash_size(h) == 1u);
+        expect(!aloe::aux::hash_lookup(h, aloe::aux::integer(1)).has_value());
+        expect(aloe::aux::hash_lookup(h, aloe::aux::integer(2))->as_i64() == 20);
         return h;
       });
 

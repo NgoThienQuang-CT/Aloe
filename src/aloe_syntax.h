@@ -77,7 +77,7 @@ struct Expr {
   struct Symbol {};
   struct Extern {};
 
-  struct Refcell {
+  struct Ref {
     ExprIdx expr;
   };
 
@@ -148,7 +148,7 @@ struct Expr {
     String,
     Symbol,
     Extern,
-    Refcell,
+    Ref,
     Infix,
     Prefix,
     Cond,

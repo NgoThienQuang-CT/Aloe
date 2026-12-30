@@ -67,7 +67,7 @@ class Parser {
   auto parse_integer() -> CompileResult<ExprIdx>;
   auto parse_double() -> CompileResult<ExprIdx>;
   auto parse_prefix() -> CompileResult<ExprIdx>;
-  auto parse_refcell() -> CompileResult<ExprIdx>;
+  auto parse_ref() -> CompileResult<ExprIdx>;
   auto parse_pair() -> CompileResult<ExprIdx>;
   auto parse_vector() -> CompileResult<ExprIdx>;
   auto parse_hash() -> CompileResult<ExprIdx>;

@@ -38,13 +38,13 @@ using Result = std::expected<T, String>;
 using Err    = std::unexpected<String>;
 
 enum class Type : U8 {
-  Null,
+  Nil,
   Boolean,
   Integer,
   Real,
   String,
   Function,
-  Refcell,
+  Ref,
   Pair,
   Vector,
   Hash,
@@ -83,30 +83,6 @@ class alignas(8) Value {
  private:
   [[maybe_unused]] std::byte data[16];
 };
-
-// Some value helpers
-[[nodiscard]] auto value_null() -> Value;
-[[nodiscard]] auto value_real(F64 val) -> Value;
-[[nodiscard]] auto value_integer(I64 val) -> Value;
-[[nodiscard]] auto value_boolean(bool val) -> Value;
-
-[[nodiscard]] auto refcell_get(Value val) -> Value;
-auto               refcell_set(Value refcell, Value val) -> Value;
-
-[[nodiscard]] auto pair_fst(Value pair) -> Value;
-[[nodiscard]] auto pair_snd(Value pair) -> Value;
-
-[[nodiscard]] auto vector_size(Value vec) -> U32;
-[[nodiscard]] auto vector_get(Value vec, U32 index) -> Option<Value>;
-[[nodiscard]] auto vector_set(State* state, Value vec, U32 index, Value val) -> Option<Value>;
-[[nodiscard]] auto vector_push(State* state, Value vec, Value val) -> Value;
-[[nodiscard]] auto vector_pop(State* state, Value vec) -> Option<Value>;
-[[nodiscard]] auto vector_concat(State* state, Value fst, Value snd) -> Value;
-
-[[nodiscard]] auto hash_size(Value hash) -> U32;
-[[nodiscard]] auto hash_lookup(Value hash, Value key) -> Option<Value>;
-[[nodiscard]] auto hash_insert(State* state, Value hash, Value key, Value val) -> Value;
-[[nodiscard]] auto hash_remove(State* state, Value hash, Value key) -> Value;
 
 class Handle {
  public:
@@ -154,12 +130,12 @@ class Vm {
 
   auto define(Str name, U8 arity, NativeFn func) -> void;
 
-  [[nodiscard]] auto make_refcell(Value val) const -> Value;
-  [[nodiscard]] auto make_pair(Value fst, Value snd) const -> Value;
-  [[nodiscard]] auto make_hash(std::span<const std::pair<Value, Value>> entries = {}) const -> Value;
-  [[nodiscard]] auto make_string(Str val) const -> Value;
-  [[nodiscard]] auto make_vector(std::span<const Value> elts = {}) const -> Value;
-  [[nodiscard]] auto make_handle(Value val) const -> Handle;
+  [[nodiscard]] auto new_ref(Value val) const -> Value;
+  [[nodiscard]] auto new_pair(Value fst, Value snd) const -> Value;
+  [[nodiscard]] auto new_hash(std::span<const std::pair<Value, Value>> entries = {}) const -> Value;
+  [[nodiscard]] auto new_string(Str val) const -> Value;
+  [[nodiscard]] auto new_vector(std::span<const Value> elts = {}) const -> Value;
+  [[nodiscard]] auto new_handle(Value val) const -> Handle;
 
  private:
   std::shared_ptr<State> state;
@@ -167,11 +143,34 @@ class Vm {
 
 namespace aux {
 
-[[nodiscard]] auto refcell(State* state, Value val) -> Value;
+[[nodiscard]] auto nil() -> Value;
+[[nodiscard]] auto real(F64 val) -> Value;
+[[nodiscard]] auto integer(I64 val) -> Value;
+[[nodiscard]] auto boolean(bool val) -> Value;
+
+[[nodiscard]] auto ref(State* state, Value val) -> Value;
 [[nodiscard]] auto pair(State* state, Value fst, Value snd) -> Value;
 [[nodiscard]] auto hash(State* state, std::span<const std::pair<Value, Value>> entries = {}) -> Value;
 [[nodiscard]] auto string(State* state, Str val) -> Value;
 [[nodiscard]] auto vector(State* state, std::span<const Value> elts = {}) -> Value;
+
+[[nodiscard]] auto ref_get(Value val) -> Value;
+auto               ref_set(Value ref, Value val) -> Value;
+
+[[nodiscard]] auto pair_fst(Value pair) -> Value;
+[[nodiscard]] auto pair_snd(Value pair) -> Value;
+
+[[nodiscard]] auto vector_size(Value vec) -> U32;
+[[nodiscard]] auto vector_get(Value vec, U32 index) -> Option<Value>;
+[[nodiscard]] auto vector_set(State* state, Value vec, U32 index, Value val) -> Option<Value>;
+[[nodiscard]] auto vector_push(State* state, Value vec, Value val) -> Value;
+[[nodiscard]] auto vector_pop(State* state, Value vec) -> Option<Value>;
+[[nodiscard]] auto vector_concat(State* state, Value fst, Value snd) -> Value;
+
+[[nodiscard]] auto hash_size(Value hash) -> U32;
+[[nodiscard]] auto hash_lookup(Value hash, Value key) -> Option<Value>;
+[[nodiscard]] auto hash_insert(State* state, Value hash, Value key, Value val) -> Value;
+[[nodiscard]] auto hash_remove(State* state, Value hash, Value key) -> Value;
 
 // Check helper
 [[nodiscard]] auto check(Args args, std::span<const Type> expected) -> Result<Unit>;

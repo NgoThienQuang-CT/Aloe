@@ -104,7 +104,7 @@ let assign stmts cmnts =
     let Cst.{ id; desc; span } = expr in
     let elno = span.elno in
     match desc with
-    | Cst.ExprNull
+    | Cst.ExprNil
     | Cst.ExprBool _
     | Cst.ExprInt _
     | Cst.ExprTag _
@@ -112,7 +112,7 @@ let assign stmts cmnts =
     | Cst.ExprString _
     | Cst.ExprSymbol _
     | Cst.ExprExtern _ -> ()
-    | Cst.ExprRefcell expr
+    | Cst.ExprRef expr
     | Cst.ExprPrefix (_, expr)
     | Cst.ExprExistential expr
     | Cst.ExprField (expr, _) -> assign_expr expr
