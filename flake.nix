@@ -53,7 +53,9 @@
           pname = "aloe-fmt";
           version = "0.1.0";
           src = ./fmt;
+
           nativeBuildInputs = [ ocamlPkgs.menhir ];
+          buildInputs = [ pkgs.glibc.static ];
         };
 
         aloe-bundle = pkgs.symlinkJoin {
@@ -91,8 +93,20 @@
         };
 
         aloe-fmt-test = self.packages.${system}.aloe-fmt.overrideAttrs {
+          # skip static linking
+          buildInputs = [ ];
+          outputs = [ "out" ];
+
           doCheck = true;
           checkInputs = [ ocamlPkgs.ounit2 ];
+
+          buildPhase = ''
+            true
+          '';
+
+          installPhase = ''
+            touch $out
+          '';
         };
       };
 

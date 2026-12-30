@@ -1,4 +1,5 @@
 (executable
  (public_name aloe-fmt)
  (name main)
- (libraries aloe_fmt))
+ (libraries aloe_fmt)
+ (link_flags (:standard -ccopt -static)))
