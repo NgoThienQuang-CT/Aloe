@@ -3,7 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-test:
@@ -16,8 +20,27 @@ jobs:
         with:
           use-flakehub: false
 
-      - name: Build aloe && aloe-fmt
-        run: nix build .#aloe-bundle --print-build-logs
-
       - name: Run checks
         run: nix flake check --print-build-logs
+
+      - name: Build aloe && aloe-fmt
+        run: nix build .#aloe-bundle -o result --print-build-logs
+
+      - name: Package release archive
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          mkdir -p dist/bin dist/lib dist/include
+          cp -L result/bin/aloe dist/bin/aloe
+          cp -L result/bin/aloe-fmt dist/bin/aloe-fmt
+          cp -L result/lib/libaloe.a dist/lib/libaloe.a
+          cp -L result/include/aloe.h dist/include/aloe.h
+          tar -czf aloe-x86_64-linux.tar.gz -C dist .
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            aloe-x86_64-linux.tar.gz
+            dist/bin/aloe
+            dist/bin/aloe-fmt
