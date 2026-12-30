@@ -21,7 +21,10 @@
  (name aloe-fmt)
  (synopsis "A short synopsis")
  (description "A longer description")
- (depends ocaml menhir)
+ (depends
+  ocaml
+  menhir
+  (ounit2 :with-test))
  (tags
   ("add topics" "to describe" your project)))
 

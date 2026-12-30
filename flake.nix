@@ -16,13 +16,13 @@
         clang
         llvm
         xmake
-        glibc.static
       ];
 
       ocamlTools = with ocamlPkgs; [
         ocaml
         dune_3
         menhir
+        ounit2
       ];
     in
     {
@@ -32,10 +32,11 @@
           version = "0.1.0";
           src = ./.;
 
-          nativeBuildInputs = cppTools;
+          nativeBuildInputs = cppTools ++ [ pkgs.glibc.static ];
 
           buildPhase = ''
             export HOME=$TMPDIR
+            rm -rf .xmake build
             xmake f -m release -y
             xmake build aloe aloe-lib
           '';
@@ -61,6 +62,37 @@
             self.packages.${system}.aloe
             self.packages.${system}.aloe-fmt
           ];
+        };
+      };
+
+      checks.${system} = {
+        aloe-test = pkgs.stdenvNoCC.mkDerivation {
+          pname = "aloe-test";
+          version = "0.1.0";
+          src = ./.;
+
+          nativeBuildInputs = cppTools;
+
+          buildPhase = ''
+            export HOME=$TMPDIR
+            rm -rf .xmake build
+            xmake f -m debug --ldflags="-shared-libsan" -y
+            xmake build aloe-test
+          '';
+
+          doCheck = true;
+          checkPhase = ''
+            xmake test -v
+          '';
+
+          installPhase = ''
+            touch $out
+          '';
+        };
+
+        aloe-fmt-test = self.packages.${system}.aloe-fmt.overrideAttrs {
+          doCheck = true;
+          checkInputs = [ ocamlPkgs.ounit2 ];
         };
       };
 

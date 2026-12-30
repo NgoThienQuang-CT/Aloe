@@ -23,7 +23,7 @@ target("aloe-lib")
         { public = true }
     )
     if is_mode("debug") then
-        add_cxxflags("-fsanitize=address,undefined", { public = true })
+        add_cxxflags("-O1", "-fsanitize=address,undefined", { public = true })
         add_ldflags("-fsanitize=address,undefined", { public = true })
     end
     if is_mode("release") then
