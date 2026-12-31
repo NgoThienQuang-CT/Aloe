@@ -1,9 +1,9 @@
 let pi     = @pi()
 let e      = @e()
-let min_int = @min_int()
-let max_int = @max_int()
+let minInt = @minInt()
+let maxInt = @maxInt()
 
-def to_int(n) -> @to_integer(n)
+def toInt(n) -> @toInteger(n)
 
 def abs(x) -> @abs(x)
 
@@ -28,9 +28,9 @@ def rand() -> @rand()
 #{
   pi:     pi,
   e:      e,
-  min_int: min_int,
-  max_int: max_int,
-  to_int:  to_int,
+  minInt: minInt,
+  maxInt: maxInt,
+  toInt:  toInt,
   abs:    abs,
   min:    min,
   max:    max,

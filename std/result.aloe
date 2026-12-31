@@ -1,8 +1,8 @@
 let ok  = |val| (:ok, val)
 let err = |err| (:err, err)
 
-def is_ok(res) -> res.fst == :ok
-def is_err(res) -> res.fst == :err
+def isOk(res) -> res.fst == :ok
+def isErr(res) -> res.fst == :err
 
 def unwrap!(res) {
   let (tag, val) = res
@@ -14,17 +14,17 @@ def unwrap(res, default) {
   if tag == :ok { val } else { default }
 }
 
-def lazy_unwrap(res, fn) {
+def lazyUnwrap(res, fn) {
   let (tag, val) = res
   if tag == :ok { val } else { fn() }
 }
 
-def unwrap_err!(res) {
+def unwrapErr!(res) {
   let (tag, err) = res
-  if tag == :err { err } else { @panic("result error: called unwrap_err on ok") }
+  if tag == :err { err } else { @panic("result error: called unwrapErr on ok") }
 }
 
-def unwrap_err(res, default) {
+def unwrapErr(res, default) {
   let (tag, err) = res
   if tag == :err { err } else { default }
 }
@@ -34,31 +34,31 @@ def map(res, fn) {
   if tag == :ok { (:ok, fn(val)) } else { res }
 }
 
-def map_err(res, fn) {
+def mapErr(res, fn) {
   let (tag, err) = res
   if tag == :err { (:err, fn(err)) } else { res }
 }
 
-def and_then(res, fn) {
+def andThen(res, fn) {
   let (tag, val) = res
   if tag == :ok { fn(val) } else { res }
 }
 
-def or_else(res, default) {
+def orElse(res, default) {
   if res.fst == :err { default } else { res }
 }
 
-def lazy_or_else(res, fn) {
+def lazyOrElse(res, fn) {
   let (tag, err) = res
   if tag == :err { fn(err) } else { res }
 }
 
-def from_option(opt, err) {
+def fromOption(opt, err) {
   let (tag, val) = opt
   if tag == :some { (:ok, val) } else { (:err, err) }
 }
 
-def to_option(res) {
+def toOption(res) {
   let (tag, val) = res
   if tag == :ok { (:some, val) } else { (:none, nil) }
 }
@@ -66,18 +66,18 @@ def to_option(res) {
 #{
   ok:         ok,
   err:        err,
-  is_ok:       is_ok,
-  is_err:      is_err,
+  isOk:       isOk,
+  isErr:      isErr,
   unwrap!:    unwrap!,
   unwrap:     unwrap,
-  lazy_unwrap: lazy_unwrap,
-  unwrap_err!: unwrap_err!,
-  unwrap_err:  unwrap_err,
+  lazyUnwrap: lazyUnwrap,
+  unwrapErr!: unwrapErr!,
+  unwrapErr:  unwrapErr,
   map:        map,
-  map_err:     map_err,
-  and_then:    and_then,
-  or_else:     or_else,
-  lazy_or_else: lazy_or_else,
-  from_option: from_option,
-  to_option:   to_option,
+  mapErr:     mapErr,
+  andThen:    andThen,
+  orElse:     orElse,
+  lazyOrElse: lazyOrElse,
+  fromOption: fromOption,
+  toOption:   toOption,
 }

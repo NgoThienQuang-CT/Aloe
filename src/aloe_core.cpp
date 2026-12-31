@@ -166,28 +166,28 @@ aloefn(assert) {
   return Value::nil();
 }
 
-aloefn(string_contains) {
+aloefn(stringContains) {
   unwrap(check(args, ValueType::String, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto substr = Str{ args[1].as_object<ObjectString>()->data };
   return Value::from(str.contains(substr));
 }
 
-aloefn(string_starts_with) {
+aloefn(stringStartsWith) {
   unwrap(check(args, ValueType::String, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto prefix = Str{ args[1].as_object<ObjectString>()->data };
   return Value::from(str.starts_with(prefix));
 }
 
-aloefn(string_ends_with) {
+aloefn(stringEndsWith) {
   unwrap(check(args, ValueType::String, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto suffix = Str{ args[1].as_object<ObjectString>()->data };
   return Value::from(str.ends_with(suffix));
 }
 
-aloefn(string_index_of) {
+aloefn(stringIndexOf) {
   unwrap(check(args, ValueType::String, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto substr = Str{ args[1].as_object<ObjectString>()->data };
@@ -199,7 +199,7 @@ aloefn(string_index_of) {
   return Value::nil();
 }
 
-aloefn(string_slice) {
+aloefn(stringSlice) {
   unwrap(check(args, ValueType::String, ValueType::Integer, ValueType::Integer));
   auto str   = Str{ args[0].as_object<ObjectString>()->data };
   auto start = args[1].as_integer();
@@ -223,7 +223,7 @@ auto to_lower = [](unsigned char c) {
   return static_cast<char>(std::tolower(c));
 };
 
-aloefn(string_trim) {
+aloefn(stringTrim) {
   unwrap(check(args, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto result = str                     //>
@@ -235,7 +235,7 @@ aloefn(string_trim) {
   return Value::from(vm->gc.intern(result));
 }
 
-aloefn(string_trim_start) {
+aloefn(stringTrimStart) {
   unwrap(check(args, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto result = str                     //>
@@ -244,7 +244,7 @@ aloefn(string_trim_start) {
   return Value::from(vm->gc.intern(result));
 }
 
-aloefn(string_trim_end) {
+aloefn(stringTrimEnd) {
   unwrap(check(args, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto result = str                     //>
@@ -255,7 +255,7 @@ aloefn(string_trim_end) {
   return Value::from(vm->gc.intern(result));
 }
 
-aloefn(string_to_upper) {
+aloefn(stringToUpper) {
   unwrap(check(args, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto result = str                    //>
@@ -264,7 +264,7 @@ aloefn(string_to_upper) {
   return Value::from(vm->gc.intern(result));
 }
 
-aloefn(string_to_lower) {
+aloefn(stringToLower) {
   unwrap(check(args, ValueType::String));
   auto str    = Str{ args[0].as_object<ObjectString>()->data };
   auto result = str                    //>
@@ -273,7 +273,7 @@ aloefn(string_to_lower) {
   return Value::from(vm->gc.intern(result));
 }
 
-aloefn(string_replace) {
+aloefn(stringReplace) {
   unwrap(check(args, ValueType::String, ValueType::String, ValueType::String));
   auto str  = Str{ args[0].as_object<ObjectString>()->data };
   auto from = Str{ args[1].as_object<ObjectString>()->data };
@@ -288,7 +288,7 @@ aloefn(string_replace) {
   return Value::from(vm->gc.intern(result));
 }
 
-aloefn(string_repeat) {
+aloefn(stringRepeat) {
   unwrap(check(args, ValueType::String, ValueType::Integer));
   auto str = Str{ args[0].as_object<ObjectString>()->data };
   auto n   = args[1].as_integer();
@@ -303,7 +303,7 @@ aloefn(string_repeat) {
   return Value::from(vm->gc.intern(result));
 }
 
-aloefn(string_char_at) {
+aloefn(stringCharAt) {
   unwrap(check(args, ValueType::String, ValueType::Integer));
   auto str = Str{ args[0].as_object<ObjectString>()->data };
   auto idx = args[1].as_integer();
@@ -313,7 +313,7 @@ aloefn(string_char_at) {
   return Value::from(vm->gc.intern(str.substr(static_cast<Usize>(idx), 1)));
 }
 
-aloefn(string_split) {
+aloefn(stringSplit) {
   unwrap(check(args, ValueType::String, ValueType::String));
   auto  str = Str{ args[0].as_object<ObjectString>()->data };
   auto  sep = Str{ args[1].as_object<ObjectString>()->data };
@@ -331,7 +331,7 @@ aloefn(string_split) {
   return Value::from(vec);
 }
 
-aloefn(string_join) {
+aloefn(stringJoin) {
   unwrap(check(args, ValueType::Vector, ValueType::String));
   const auto* vec = args[0].as_object<ObjectVector>();
   auto        sep = Str{ args[1].as_object<ObjectString>()->data };
@@ -347,52 +347,52 @@ aloefn(string_join) {
   return Value::from(vm->gc.intern(out));
 }
 
-aloefn(ref_new) {
+aloefn(refNew) {
   return Value::from(vm->gc.create<ObjectRef>(args[0]));
 }
 
-aloefn(ref_get) {
+aloefn(refGet) {
   unwrap(check(args, ValueType::Ref));
   return args[0].as_object<ObjectRef>()->val;
 }
 
-aloefn(ref_set) {
+aloefn(refSet) {
   unwrap(check(args[0].type == ValueType::Ref, "type error: expected ref, got {}", args[0].type_name()));
   return std::exchange(args[0].as_object<ObjectRef>()->val, args[1]);
 }
 
-aloefn(ref_swap) {
+aloefn(refSwap) {
   unwrap(check(args, ValueType::Ref, ValueType::Ref));
   std::swap(args[0].as_object<ObjectRef>()->val, args[1].as_object<ObjectRef>()->val);
   return Value::nil();
 }
 
-aloefn(pair_new) {
+aloefn(pairNew) {
   return Value::from(vm->gc.create<ObjectPair>(args[0], args[1]));
 }
 
-aloefn(pair_fst) {
+aloefn(pairFst) {
   unwrap(check(args, ValueType::Pair));
   return args[0].as_object<ObjectPair>()->fst;
 }
 
-aloefn(pair_snd) {
+aloefn(pairSnd) {
   unwrap(check(args, ValueType::Pair));
   return args[0].as_object<ObjectPair>()->snd;
 }
 
-aloefn(pair_swap) {
+aloefn(pairSwap) {
   unwrap(check(args, ValueType::Pair));
   const auto* pair = args[0].as_object<ObjectPair>();
   return Value::from(vm->gc.create<ObjectPair>(pair->snd, pair->fst));
 }
 
-aloefn(vector_push) {
+aloefn(vectorPush) {
   unwrap(check(args[0].type == ValueType::Vector, "type error: expected vector, got {}", args[0].type_name()));
   return Value::from(args[0].as_object<ObjectVector>()->push(&vm->gc, args[1]));
 }
 
-aloefn(vector_pop) {
+aloefn(vectorPop) {
   unwrap(check(args[0].type == ValueType::Vector, "type error: expected vector, got {}", args[0].type_name()));
   if (auto res = args[0].as_object<ObjectVector>()->pop(&vm->gc); res) [[likely]] {
     return Value::from(*res);
@@ -400,7 +400,7 @@ aloefn(vector_pop) {
   return RuntimeErr("value error: cannot pop from empty vector");
 }
 
-aloefn(vector_set) {
+aloefn(vectorSet) {
   unwrap(check(args[0].type == ValueType::Vector, "type error: expected vector, got {}", args[0].type_name()));
   unwrap(check(args[1].type == ValueType::Integer, "type error: vector index must be integer, got {}", args[1].type_name()));
   auto idx = args[1].as_integer();
@@ -411,17 +411,17 @@ aloefn(vector_set) {
   return RuntimeErr("index error: index out of bound");
 }
 
-aloefn(hash_insert) {
+aloefn(hashInsert) {
   unwrap(check(args[0].type == ValueType::Hash, "type error: expected hash, got {}", args[0].type_name()));
   return Value::from(args[0].as_object<ObjectHash>()->insert(&vm->gc, args[1], args[2]));
 }
 
-aloefn(hash_remove) {
+aloefn(hashRemove) {
   unwrap(check(args[0].type == ValueType::Hash, "type error: expected hash, got {}", args[0].type_name()));
   return Value::from(args[0].as_object<ObjectHash>()->remove(&vm->gc, args[1]));
 }
 
-aloefn(hash_lookup) {
+aloefn(hashLookup) {
   unwrap(check(args[0].type == ValueType::Hash, "type error: expected hash, got {}", args[0].type_name()));
   if (auto res = args[0].as_object<ObjectHash>()->lookup(args[1]); res) {
     return Value::from(vm->gc.create<ObjectPair>(Value::from(vm->gc.intern("some")), *res));
@@ -429,12 +429,12 @@ aloefn(hash_lookup) {
   return Value::nil();
 }
 
-aloefn(hash_member) {
+aloefn(hashMember) {
   unwrap(check(args[0].type == ValueType::Hash, "type error: expected hash, got {}", args[0].type_name()));
   return Value::from(args[0].as_object<ObjectHash>()->lookup(args[1]).has_value());
 }
 
-aloefn(hash_keys) {
+aloefn(hashKeys) {
   unwrap(check(args, ValueType::Hash));
   auto* vec = vm->gc.create<ObjectVector>();
   args[0].as_object<ObjectHash>()->for_each([&](const ObjectHashNode::Entry& entry) { vec = vec->push(&vm->gc, entry.key); });
@@ -458,14 +458,14 @@ aloefn(length) {
   }
 }
 
-aloefn(to_string) {
+aloefn(toString) {
   if (args[0].type == ValueType::String) {
     return args[0];
   }
   return Value::from(vm->gc.intern(args[0].to_string()));
 }
 
-aloefn(to_integer) {
+aloefn(toInteger) {
   switch (args[0].type) {
     case ValueType::Integer:
       return args[0];
@@ -490,7 +490,7 @@ aloefn(to_integer) {
   }
 }
 
-aloefn(to_real) {
+aloefn(toReal) {
   switch (args[0].type) {
     case ValueType::Real:
       return args[0];
@@ -510,7 +510,7 @@ aloefn(to_real) {
   }
 }
 
-aloefn(to_vector) {
+aloefn(toVector) {
   switch (args[0].type) {
     case ValueType::Vector:
       return args[0];
@@ -534,7 +534,7 @@ aloefn(to_vector) {
   }
 }
 
-aloefn(to_hash) {
+aloefn(toHash) {
   switch (args[0].type) {
     case ValueType::Vector: {
       const auto* vec  = args[0].as_object<ObjectVector>();
@@ -596,11 +596,11 @@ aloefn(e) {
   return Value::from(std::numbers::e);
 }
 
-aloefn(min_int) {
+aloefn(minInt) {
   return Value::from(std::numeric_limits<I64>::min());
 }
 
-aloefn(max_int) {
+aloefn(maxInt) {
   return Value::from(std::numeric_limits<I64>::max());
 }
 
@@ -732,51 +732,51 @@ auto core_initialize(Vm* vm) -> void {
   define(1, require);
   define(1, panic);
   define(2, assert);
-  define(2, string_contains);
-  define(2, string_starts_with);
-  define(2, string_ends_with);
-  define(2, string_index_of);
-  define(3, string_slice);
-  define(1, string_trim);
-  define(1, string_trim_start);
-  define(1, string_trim_end);
-  define(1, string_to_upper);
-  define(1, string_to_lower);
-  define(3, string_replace);
-  define(2, string_repeat);
-  define(2, string_char_at);
-  define(2, string_split);
-  define(2, string_join);
-  define(1, ref_new);
-  define(1, ref_get);
-  define(2, ref_set);
-  define(2, ref_swap);
-  define(2, pair_new);
-  define(1, pair_fst);
-  define(1, pair_snd);
-  define(1, pair_swap);
-  define(2, vector_push);
-  define(1, vector_pop);
-  define(3, vector_set);
-  define(3, hash_insert);
-  define(2, hash_remove);
-  define(2, hash_lookup);
-  define(2, hash_member);
-  define(1, hash_keys);
+  define(2, stringContains);
+  define(2, stringStartsWith);
+  define(2, stringEndsWith);
+  define(2, stringIndexOf);
+  define(3, stringSlice);
+  define(1, stringTrim);
+  define(1, stringTrimStart);
+  define(1, stringTrimEnd);
+  define(1, stringToUpper);
+  define(1, stringToLower);
+  define(3, stringReplace);
+  define(2, stringRepeat);
+  define(2, stringCharAt);
+  define(2, stringSplit);
+  define(2, stringJoin);
+  define(1, refNew);
+  define(1, refGet);
+  define(2, refSet);
+  define(2, refSwap);
+  define(2, pairNew);
+  define(1, pairFst);
+  define(1, pairSnd);
+  define(1, pairSwap);
+  define(2, vectorPush);
+  define(1, vectorPop);
+  define(3, vectorSet);
+  define(3, hashInsert);
+  define(2, hashRemove);
+  define(2, hashLookup);
+  define(2, hashMember);
+  define(1, hashKeys);
   define(1, type);
   define(1, length);
-  define(1, to_string);
-  define(1, to_integer);
-  define(1, to_real);
-  define(1, to_vector);
-  define(1, to_hash);
+  define(1, toString);
+  define(1, toInteger);
+  define(1, toReal);
+  define(1, toVector);
+  define(1, toHash);
   define(1, abs);
   define(2, min);
   define(2, max);
   define(0, pi);
   define(0, e);
-  define(0, min_int);
-  define(0, max_int);
+  define(0, minInt);
+  define(0, maxInt);
   define(1, floor);
   define(1, ceil);
   define(2, pow);
