@@ -26,9 +26,6 @@ target("aloe-lib")
         add_cxxflags("-O1", "-fsanitize=address,undefined", { public = true })
         add_ldflags("-fsanitize=address,undefined", { public = true })
     end
-    if is_mode("release") then
-        set_policy("build.optimization.lto", true)
-    end
 target_end()
 
 target("aloe")
@@ -36,6 +33,7 @@ target("aloe")
     add_files("src/main.cpp")
     add_deps("aloe-lib")
     if is_mode("release") then
+        set_policy("build.optimization.lto", true)
         add_ldflags("-static")
     end
 target_end()
