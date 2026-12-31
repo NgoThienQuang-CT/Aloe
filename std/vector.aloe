@@ -1,20 +1,68 @@
-def get(vec, i) ->
-  if i < 0 or i >= @length(vec) { (:none, nil) } else { (:some, vec[i]) }
+def get(vec, idx) ->
+  if idx < 0 or idx >= @length(vec) { (:none, nil) } else { (:some, vec[idx]) }
 
-def get!(vec, i) -> vec[i]
+def get!(vec, idx) -> vec[idx]
 
-def set(vec, i, val) ->
-  if i < 0 or i >= @length(vec) {
+def set(vec, idx, val) ->
+  if idx < 0 or idx >= @length(vec) {
     (:none, nil)
   } else {
-    (:some, @vectorSet(vec, i, val))
+    (:some, vec |> @vector_set(idx, val))
   }
 
-def set!(vec, i, v) -> @vectorSet(vec, i, v)
+def set!(vec, idx, val) -> vec |> @vector_set(idx, val)
+
+def update(vec, idx, fn) ->
+  if idx < 0 or idx >= @length(vec) {
+    (:none, nil)
+  } else {
+    (:some, vec |> @vector_set(idx, fn(vec[idx])))
+  }
+
+def update!(vec, idx, fn) -> vec |> @vector_set(idx, fn(vec[idx]))
+
+def update_in(vec, path, fn) {
+  let path_len = @length(path)
+  if path_len == 0 {
+    (:none, nil)
+  } else {
+    def loop(curr, lv) {
+      let idx = path[lv]
+      case {
+        when idx < 0 or @length(curr) <= idx -> (:none, nil)
+        when lv == path_len - 1              -> (:some, curr |> @vector_set(idx, fn(curr[idx])))
+        else                                 -> {
+          let (tag, next) = loop(curr[idx], lv + 1)
+          case tag {
+            when :some -> (:some, curr |> @vector_set(idx, next))
+            else       -> (:none, nil)
+          }
+        }
+      }
+    }
+    loop(vec, 0)
+  }
+}
+
+def update_in!(vec, path, fn) {
+  let path_len = @length(path)
+  def loop(curr, lv) {
+    let idx = path[lv]
+    case lv {
+      when path_len - 1 -> curr |> @vector_set(idx, fn(curr[idx]))
+      else              -> curr |> @vector_set(idx, loop(curr[idx], lv + 1))
+    }
+  }
+  loop(vec, 0)
+}
+
+def set_in(vec, path, val) -> update_in(vec, path, |_| val)
+
+def set_in!(vec, path, val) -> update_in!(vec, path, |_| val)
 
 def length(vec) -> @length(vec)
 
-def isEmpty(vec) -> vec == []
+def is_empty(vec) -> vec == []
 
 def last(vec) {
   let len = @length(vec)
@@ -25,70 +73,70 @@ def last!(vec) -> vec[@length(vec) - 1]
 
 def all(vec, pred) {
   let len = @length(vec)
-  def iter(i) ->
+  def loop(idx) ->
     case {
-      when i >= len     -> true
-      when pred(vec[i]) -> iter(i + 1)
-      else              -> false
+      when idx >= len     -> true
+      when pred(vec[idx]) -> loop(idx + 1)
+      else                -> false
     }
-  iter(0)
+  loop(0)
 }
 
 def any(vec, pred) {
   let len = @length(vec)
-  def iter(i) ->
+  def loop(idx) ->
     case {
-      when i >= len     -> false
-      when pred(vec[i]) -> true
-      else              -> iter(i + 1)
+      when idx >= len     -> false
+      when pred(vec[idx]) -> true
+      else                -> loop(idx + 1)
     }
-  iter(0)
+  loop(0)
 }
 
-def findMapi(vec, fn) {
+def find_mapi(vec, fn) {
   let len = @length(vec)
-  def iter(i) {
-    if i >= len {
+  def loop(idx) {
+    if idx >= len {
       (:none, nil)
     } else {
-      let (tag, val) = fn(i, vec[i])
-      if tag == :some { (:some, val) } else { iter(i + 1) }
+      let (tag, val) = fn(idx, vec[idx])
+      if tag == :some { (:some, val) } else { loop(idx + 1) }
     }
   }
-  iter(0)
+  loop(0)
 }
 
-def findMap(vec, fn) {
-  with _, x <- findMapi(vec)
+def find_map(vec, fn) {
+  with _, x <- find_mapi(vec)
   fn(x)
 }
 
-def findIndex(vec, pred) {
-  with i, x <- findMapi(vec)
-  if pred(x) { (:some, i) } else { (:none, nil) }
+def find_index(vec, pred) {
+  with idx, x <- find_mapi(vec)
+  if pred(x) { (:some, idx) } else { (:none, nil) }
 }
 
 def find(vec, pred) {
-  with _, x <- findMapi(vec)
+  with _, x <- find_mapi(vec)
   if pred(x) { (:some, x) } else { (:none, nil) }
 }
 
-def push(vec, v) -> @vectorPush(vec, v)
+def push(vec, val) -> vec |> @vector_push(val)
 
 def concat(fst, snd) -> fst ++ snd
 
-def pop(vec) -> if @length(vec) == 0 { [] } else { @vectorPop(vec) }
+def pop(vec) -> if @length(vec) == 0 { [] } else { @vector_pop(vec) }
 
-def pop!(vec) -> @vectorPop(vec)
+def pop!(vec) -> @vector_pop(vec)
 
 def take(vec, n) {
   let len = @length(vec)
   if n >= len {
     vec
   } else {
-    def iter(i, acc) ->
-      if i >= n { acc } else { iter(i + 1, acc |> @vectorPush(vec[i])) }
-    iter(0, [])
+    def loop(idx, acc) ->
+      if idx >= n { acc } else { loop(idx + 1, acc |> @vector_push(vec[idx])) }
+    loop(0, [])
   }
 }
 
@@ -97,23 +145,23 @@ def drop(vec, n) {
   if n <= 0 {
     vec
   } else {
-    def iter(i, acc) ->
-      if i >= len { acc } else { iter(i + 1, acc |> @vectorPush(vec[i])) }
-    iter(n, [])
+    def loop(idx, acc) ->
+      if idx >= len { acc } else { loop(idx + 1, acc |> @vector_push(vec[idx])) }
+    loop(n, [])
   }
 }
 
 def foldi(vec, init, fn) {
   let len = @length(vec)
-  def iter(i, acc) ->
-    if i >= len { acc } else { iter(i + 1, fn(i, acc, vec[i])) }
-  iter(0, init)
+  def loop(idx, acc) ->
+    if idx >= len { acc } else { loop(idx + 1, fn(idx, acc, vec[idx])) }
+  loop(0, init)
 }
 
 def foldr(vec, init, fn) {
-  def iter(i, acc) ->
-    if i < 0 { acc } else { iter(i - 1, fn(vec[i], acc)) }
-  iter(@length(vec) - 1, init)
+  def loop(idx, acc) ->
+    if idx < 0 { acc } else { loop(idx - 1, fn(vec[idx], acc)) }
+  loop(@length(vec) - 1, init)
 }
 
 def fold(vec, init, fn) {
@@ -123,28 +171,28 @@ def fold(vec, init, fn) {
 
 def map(vec, fn) {
   with _, acc, x <- foldi(vec, [])
-  acc |> @vectorPush(fn(x))
+  acc |> @vector_push(fn(x))
 }
 
 def mapi(vec, fn) {
-  with i, acc, x <- foldi(vec, [])
-  acc |> @vectorPush(fn(i, x))
+  with idx, acc, x <- foldi(vec, [])
+  acc |> @vector_push(fn(idx, x))
 }
 
 def filter(vec, pred) {
   with _, acc, x <- foldi(vec, [])
-  if pred(x) { acc |> @vectorPush(x) } else { acc }
+  if pred(x) { acc |> @vector_push(x) } else { acc }
 }
 
 def filteri(vec, pred) {
-  with i, acc, x <- foldi(vec, [])
-  if pred(i, x) { acc |> @vectorPush(x) } else { acc }
+  with idx, acc, x <- foldi(vec, [])
+  if pred(idx, x) { acc |> @vector_push(x) } else { acc }
 }
 
-def filterMap(vec, fn) {
+def filter_map(vec, fn) {
   with acc, x <- fold(vec, [])
   let (tag, val) = fn(x)
-  if tag == :some { acc |> @vectorPush(val) } else { acc }
+  if tag == :some { acc |> @vector_push(val) } else { acc }
 }
 
 def each(vec, fn) {
@@ -154,8 +202,8 @@ def each(vec, fn) {
 }
 
 def eachi(vec, fn) {
-  with i, _, x <- foldi(vec, nil)
-  fn(i, x)
+  with idx, _, x <- foldi(vec, nil)
+  fn(idx, x)
   nil
 }
 
@@ -164,87 +212,93 @@ def flatten(vecs) {
   acc ++ vec
 }
 
-def flatMap(vec, fn) {
+def flat_map(vec, fn) {
   with acc, x <- fold(vec, [])
   acc ++ fn(x)
 }
 
 def merge(l, r, cmp) {
-  let lLen = @length(l)
-  let rLen = @length(r)
-  def iter(i, j, acc) ->
+  let l_len = @length(l)
+  let r_len = @length(r)
+  def loop(i, j, acc) ->
     case {
-      when i >= lLen and j >= rLen -> acc
-      when i >= lLen               -> iter(i, j + 1, acc |> @vectorPush(r[j]))
-      when j >= rLen               -> iter(i + 1, j, acc |> @vectorPush(l[i]))
-      when cmp(r[j], l[i])         -> iter(i, j + 1, acc |> @vectorPush(r[j]))
-      else                         -> iter(i + 1, j, acc |> @vectorPush(l[i]))
+      when i >= l_len and j >= r_len -> acc
+      when i >= l_len                -> loop(i, j + 1, acc |> @vector_push(r[j]))
+      when j >= r_len                -> loop(i + 1, j, acc |> @vector_push(l[i]))
+      when cmp(r[j], l[i])           -> loop(i, j + 1, acc |> @vector_push(r[j]))
+      else                           -> loop(i + 1, j, acc |> @vector_push(l[i]))
     }
-  iter(0, 0, [])
+  loop(0, 0, [])
 }
 
-def sortBy(vec, cmp) {
-  def sortAux(lo, hi) ->
+def sort_by(vec, cmp) {
+  def sort_aux(lo, hi) ->
     case {
       when hi - lo <= 0 -> []
       when hi - lo == 1 -> [vec[lo]]
       else              -> {
         let mid = lo + (hi - lo) / 2
-        merge(sortAux(lo, mid), sortAux(mid, hi), cmp)
+        merge(sort_aux(lo, mid), sort_aux(mid, hi), cmp)
       }
     }
-  sortAux(0, @length(vec))
+  sort_aux(0, @length(vec))
 }
 
-def sort(vec) -> sortBy(vec, |a, b| a < b)
+def sort(vec) -> sort_by(vec, |a, b| a < b)
 
 def iota(n) {
-  def iter(i, acc) ->
-    if i >= n { acc } else { iter(i + 1, acc |> @vectorPush(i)) }
-  iter(0, [])
+  def loop(idx, acc) ->
+    if idx >= n { acc } else { loop(idx + 1, acc |> @vector_push(idx)) }
+  loop(0, [])
 }
 
 def repeat(val, n) {
-  def iter(i, acc) ->
-    if i >= n { acc } else { iter(i + 1, acc |> @vectorPush(val)) }
-  iter(0, [])
+  def loop(idx, acc) ->
+    if idx >= n { acc } else { loop(idx + 1, acc |> @vector_push(val)) }
+  loop(0, [])
 }
 
 #{
-  get:       get,
-  get!:      get!,
-  set:       set,
-  set!:      set!,
-  length:    length,
-  isEmpty:   isEmpty,
-  last:      last,
-  last!:     last!,
-  all:       all,
-  any:       any,
-  findMapi:  findMapi,
-  findMap:   findMap,
-  findIndex: findIndex,
-  find:      find,
-  push:      push,
-  concat:    concat,
-  pop:       pop,
-  pop!:      pop!,
-  take:      take,
-  drop:      drop,
-  foldi:     foldi,
-  foldr:     foldr,
-  fold:      fold,
-  map:       map,
-  mapi:      mapi,
-  filter:    filter,
-  filteri:   filteri,
-  filterMap: filterMap,
-  each:      each,
-  eachi:     eachi,
-  flatten:   flatten,
-  flatMap:   flatMap,
-  sortBy:    sortBy,
-  sort:      sort,
-  iota:      iota,
-  repeat:    repeat,
+  get:        get,
+  get!:       get!,
+  set:        set,
+  set!:       set!,
+  set_in:     set_in,
+  set_in!:    set_in!,
+  update:     update,
+  update!:    update!,
+  update_in:  update_in,
+  update_in!: update_in!,
+  length:     length,
+  is_empty:   is_empty,
+  last:       last,
+  last!:      last!,
+  all:        all,
+  any:        any,
+  find_mapi:  find_mapi,
+  find_map:   find_map,
+  find_index: find_index,
+  find:       find,
+  push:       push,
+  concat:     concat,
+  pop:        pop,
+  pop!:       pop!,
+  take:       take,
+  drop:       drop,
+  foldi:      foldi,
+  foldr:      foldr,
+  fold:       fold,
+  map:        map,
+  mapi:       mapi,
+  filter:     filter,
+  filteri:    filteri,
+  filter_map: filter_map,
+  each:       each,
+  eachi:      eachi,
+  flatten:    flatten,
+  flat_map:   flat_map,
+  sort_by:    sort_by,
+  sort:       sort,
+  iota:       iota,
+  repeat:     repeat,
 }

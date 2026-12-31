@@ -1,84 +1,84 @@
 def length(str) -> @length(str)
 
-def isEmpty(str) -> str == ""
+def is_empty(str) -> str == ""
 
 def concat(fst, snd) -> fst ++ snd
 
-def contains(str, substr) -> @stringContains(str, substr)
+def contains(str, substr) -> str |> @string_contains(substr)
 
-def startsWith(str, prefix) -> @stringStartsWith(str, prefix)
+def starts_with(str, prefix) -> str |> @string_starts_with(prefix)
 
-def endsWith(str, suffix) -> @stringEndsWith(str, suffix)
+def ends_with(str, suffix) -> str |> @string_ends_with(suffix)
 
-def indexOf(str, substr) {
-  let idx = @stringIndexOf(str, substr)
+def index_of(str, substr) {
+  let idx = str |> @string_index_of(substr)
   if idx? { (:some, idx) } else { (:none, nil) }
 }
 
-def charAt(str, i) ->
-  if i < 0 or i >= @length(str) {
+def char_at(str, idx) ->
+  if idx < 0 or idx >= @length(str) {
     (:none, nil)
   } else {
-    (:some, @stringCharAt(str, i))
+    (:some, str |> @string_char_at(idx))
   }
 
-def charAt!(str, i) -> @stringCharAt(str, i)
+def char_at!(str, idx) -> str |> @string_char_at(idx)
 
 def slice(str, start, end) {
   let len = @length(str)
   if start < 0 or start > len or end < start or end > len {
     (:none, nil)
   } else {
-    (:some, @stringSlice(str, start, end))
+    (:some, str |> @string_slice(start, end))
   }
 }
 
-def slice!(str, start, end) -> @stringSlice(str, start, end)
+def slice!(str, start, end) -> str |> @string_slice(start, end)
 
-def trim(str) -> @stringTrim(str)
+def trim(str) -> @string_trim(str)
 
-def trimStart(str) -> @stringTrimStart(str)
+def trim_start(str) -> @string_trim_start(str)
 
-def trimEnd(str) -> @stringTrimEnd(str)
+def trim_end(str) -> @string_trim_end(str)
 
-def toUpper(str) -> @stringToUpper(str)
+def to_upper(str) -> @string_to_upper(str)
 
-def toLower(str) -> @stringToLower(str)
+def to_lower(str) -> @string_to_lower(str)
 
-def replace(str, from, to) -> @stringReplace(str, from, to)
+def replace(str, from, to) -> str |> @string_replace(from, to)
 
 def repeat(str, n) ->
-  if n < 0 { (:none, nil) } else { (:some, @stringRepeat(str, n)) }
+  if n < 0 { (:none, nil) } else { (:some, str |> @string_repeat(n)) }
 
-def repeat!(str, n) -> @stringRepeat(str, n)
+def repeat!(str, n) -> str |> @string_repeat(n)
 
-def split(str, sep) -> @stringSplit(str, sep)
+def split(str, sep) -> str |> @string_split(sep)
 
-def join(vec, sep) -> @stringJoin(vec, sep)
+def join(vec, sep) -> vec |> @string_join(sep)
 
-def toVector(str) -> @toVector(str)
+def to_vector(str) -> @to_vector(str)
 
 #{
   length:     length,
-  isEmpty:    isEmpty,
+  is_empty:    is_empty,
   concat:     concat,
   contains:   contains,
-  startsWith: startsWith,
-  endsWith:   endsWith,
-  indexOf:    indexOf,
-  charAt:     charAt,
-  charAt!:    charAt!,
+  starts_with: starts_with,
+  ends_with:   ends_with,
+  index_of:    index_of,
+  char_at:     char_at,
+  char_at!:    char_at!,
   slice:      slice,
   slice!:     slice!,
   trim:       trim,
-  trimStart:  trimStart,
-  trimEnd:    trimEnd,
-  toUpper:    toUpper,
-  toLower:    toLower,
+  trim_start:  trim_start,
+  trim_end:    trim_end,
+  to_upper:    to_upper,
+  to_lower:    to_lower,
   replace:    replace,
   repeat:     repeat,
   repeat!:    repeat!,
   split:      split,
   join:       join,
-  toVector:   toVector,
+  to_vector:   to_vector,
 }

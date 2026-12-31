@@ -90,6 +90,10 @@ let suite =
            ~input:"let ( a , b ) = pair\n"
            ~expected:"let (a, b) = pair\n"
        ; case
+           "let destructuring alignment"
+           ~input:"let x = 1\nlet (a, b) = pair\nlet long = 2\n"
+           ~expected:"let x      = 1\nlet (a, b) = pair\nlet long   = 2\n"
+       ; case
            "hash literal single line"
            ~input:"let h = #{ a : 1 , b : 2 }\n"
            ~expected:"let h = #{ a: 1, b: 2 }\n"

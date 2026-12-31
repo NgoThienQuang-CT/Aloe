@@ -1,8 +1,8 @@
 let none = (:none, nil)
 let some = |val| (:some, val)
 
-def isSome(opt) -> opt.fst == :some
-def isNone(opt) -> opt.fst == :none
+def is_some(opt) -> opt.fst == :some
+def is_none(opt) -> opt.fst == :none
 
 def unwrap!(opt) {
   let (tag, val) = opt
@@ -14,7 +14,7 @@ def unwrap(opt, default) {
   if tag == :some { val } else { default }
 }
 
-def lazyUnwrap(opt, fn) {
+def lazy_unwrap(opt, fn) {
   let (tag, val) = opt
   if tag == :some { val } else { fn() }
 }
@@ -24,7 +24,7 @@ def map(opt, fn) {
   if tag == :some { (:some, fn(val)) } else { opt }
 }
 
-def andThen(opt, fn) {
+def and_then(opt, fn) {
   let (tag, val) = opt
   if tag == :some { fn(val) } else { opt }
 }
@@ -34,32 +34,32 @@ def filter(opt, pred) {
   if tag == :some and pred(val) { opt } else { none }
 }
 
-def orElse(opt, default) {
+def or_else(opt, default) {
   if opt.fst == :some { opt } else { default }
 }
 
-def lazyOrElse(opt, fn) {
+def lazy_or_else(opt, fn) {
   if opt.fst == :some { opt } else { fn() }
 }
 
-def fromNullable(val) ->
+def from_nullable(val) ->
   if val? { (:some, val) } else { none }
 
-def toNullable(opt) -> opt.snd
+def to_nullable(opt) -> opt.snd
 
 #{
   none:         none,
   some:         some,
-  isSome:       isSome,
-  isNone:       isNone,
+  is_some:       is_some,
+  is_none:       is_none,
   unwrap!:      unwrap!,
   unwrap:       unwrap,
-  lazyUnwrap:   lazyUnwrap,
+  lazy_unwrap:   lazy_unwrap,
   map:          map,
-  andThen:      andThen,
+  and_then:      and_then,
   filter:       filter,
-  orElse:       orElse,
-  lazyOrElse:   lazyOrElse,
-  fromNullable: fromNullable,
-  toNullable:   toNullable,
+  or_else:       or_else,
+  lazy_or_else:   lazy_or_else,
+  from_nullable: from_nullable,
+  to_nullable:   to_nullable,
 }

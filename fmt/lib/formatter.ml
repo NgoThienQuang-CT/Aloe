@@ -136,27 +136,32 @@ let format_list state ~id ~ltoken ~rtoken format_handle = function
 let rec format_stmt_list state ?(in_delim = []) =
   let rec aux = function
     | [] -> format_group_of_comments state in_delim
-    | ({ id; desc = StmtLet { name; expr }; span } as stmt) :: tail ->
+    | ({ id; desc = StmtLet _ | StmtLetDestruct _; span } as stmt) :: tail ->
       let precede = format_preceded_comments state ~id ~next:span.slno in
       let stmts, tail, curr =
         let rec take ~curr consecutive = function
           | ({ id; desc = StmtLet { name; expr }; span } as stmt) :: tail
-            when not (span.slno - curr > 1 || Comment.has_precede state.cmnts id) ->
-            take ~curr:span.elno ((stmt, name, expr) :: consecutive) tail
+            when List.is_empty consecutive
+                 || not (span.slno - curr > 1 || Comment.has_precede state.cmnts id) ->
+            take ~curr:span.elno ((stmt, Text name, expr) :: consecutive) tail
+          | ({ id; desc = StmtLetDestruct { name_list; expr }; span } as stmt) :: tail
+            when List.is_empty consecutive
+                 || not (span.slno - curr > 1 || Comment.has_precede state.cmnts id) ->
+            let lhs = name_list |> format_name_list state ~ltoken:"(" ~rtoken:")" in
+            take ~curr:span.elno ((stmt, lhs, expr) :: consecutive) tail
           | stmts -> List.rev consecutive, stmts, curr
         in
-        take ~curr:span.elno [ stmt, name, expr ] tail
+        take ~curr:span.elno [] (stmt :: tail)
       in
       state.curr_line <- Some curr;
       let nodes =
-        let max_name_width = stmts |> max_width (fun (_, name, _) -> Text name) in
+        let max_lhs_width = stmts |> max_width (fun (_, lhs, _) -> lhs) in
         stmts
-        |> List.map (fun ((stmt : stmt), name, expr) ->
-          let name = Text name in
+        |> List.map (fun ((stmt : stmt), lhs, expr) ->
           ( Node.Nodes
               [ text "let "
-              ; name
-              ; name |> alignment max_name_width
+              ; lhs
+              ; lhs |> alignment max_lhs_width
               ; text " = "
               ; expr |> format_expr state
               ]
@@ -169,7 +174,8 @@ let rec format_stmt_list state ?(in_delim = []) =
       let precede = format_preceded_comments state ~id ~next:span.slno in
       let stmts, tail, curr =
         let rec take ~curr consecutive = function
-          | Cst.{ desc = StmtLet _; _ } :: _ as stmts -> List.rev consecutive, stmts, curr
+          | Cst.{ desc = StmtLet _ | StmtLetDestruct _; _ } :: _ as stmts ->
+            List.rev consecutive, stmts, curr
           | ({ id; span; _ } as stmt) :: tail
             when not (span.slno - curr > 1 || Comment.has_precede state.cmnts id) ->
             take ~curr:span.elno (stmt :: consecutive) tail

@@ -1,98 +1,145 @@
 def length(hash) -> @length(hash)
 
-def isEmpty(hash) -> hash == #{}
+def is_empty(hash) -> hash == #{}
 
-def get(hash, key) -> @hashLookup(hash, key) orelse (:none, nil)
+def get(hash, key) -> hash |> @hash_lookup(key) orelse (:none, nil)
 
 def get!(hash, key) ->
-  if @hashMember(hash, key) {
+  if hash |> @hash_member(key) {
     hash[key]
   } else {
-    @panic("key error: key '" ++ @toString(key) ++ "' not found")
+    @panic("key error: key '" ++ @to_string(key) ++ "' not found")
   }
 
-def has(hash, key) -> @hashMember(hash, key)
+def has(hash, key) -> hash |> @hash_member(key)
 
-def set(hash, key, val) -> @hashInsert(hash, key, val)
+def set(hash, key, val) -> hash |> @hash_insert(key, val)
 
-def remove(hash, key) -> @hashRemove(hash, key)
+def remove(hash, key) -> hash |> @hash_remove(key)
 
 def remove!(hash, key) ->
-  if @hashMember(hash, key) {
-    @hashRemove(hash, key)
+  if hash |> @hash_member(key) {
+    hash |> @hash_remove(key)
   } else {
-    @panic("key error: key '" ++ @toString(key) ++ "' not found")
+    @panic("key error: key '" ++ @to_string(key) ++ "' not found")
   }
 
-def update(hash, key, fn) -> @hashInsert(hash, key, fn(hash[key]))
+def update(hash, key, fn) -> hash |> @hash_insert(key, fn(hash[key]))
 
 def update!(hash, key, fn) ->
-  if @hashMember(hash, key) {
-    @hashInsert(hash, key, fn(hash[key]))
+  if hash |> @hash_member(key) {
+    hash |> @hash_insert(key, fn(hash[key]))
   } else {
-    @panic("key error: key '" ++ @toString(key) ++ "' not found")
+    @panic("key error: key '" ++ @to_string(key) ++ "' not found")
   }
 
-def keys(hash) -> @hashKeys(hash)
+def update_in(hash, path, fn) {
+  let path_len = @length(path)
+  if path_len == 0 {
+    hash
+  } else {
+    def loop(curr, lv) {
+      let key = path[lv]
+      case lv {
+        when path_len - 1 -> curr |> @hash_insert(key, fn(curr[key]))
+        else              -> {
+          let next = if curr |> @hash_member(key) { curr[key] } else { #{} }
+          curr |> @hash_insert(key, loop(next, lv + 1))
+        }
+      }
+    }
+    loop(hash, 0)
+  }
+}
 
-def entries(hash) -> @toVector(hash)
+def update_in!(hash, path, fn) {
+  let path_len = @length(path)
+  if path_len == 0 {
+    hash
+  } else {
+    def loop(curr, lv) {
+      let key = path[lv]
+      if !(curr |> @hash_member(key)) {
+        @panic("key error: key '" ++ @to_string(key) ++ "' not found")
+      } else {
+        case lv {
+          when path_len - 1 -> curr |> @hash_insert(key, fn(curr[key]))
+          else              -> curr |> @hash_insert(key, loop(curr[key], lv + 1))
+        }
+      }
+    }
+    loop(hash, 0)
+  }
+}
+
+def set_in(hash, path, val) -> update_in(hash, path, |_| val)
+
+def set_in!(hash, path, val) -> update_in!(hash, path, |_| val)
+
+def keys(hash) -> @hash_keys(hash)
+
+def entries(hash) -> @to_vector(hash)
 
 def fold(hash, init, fn) {
-  let pairs = @toVector(hash)
+  let pairs = @to_vector(hash)
   let len   = @length(pairs)
-  def iter(i, acc) ->
+  def loop(i, acc) ->
     if i >= len {
       acc
     } else {
       let pair = pairs[i]
-      iter(i + 1, fn(acc, @pairFst(pair), @pairSnd(pair)))
+      loop(i + 1, fn(acc, @pair_fst(pair), @pair_snd(pair)))
     }
-  iter(0, init)
+  loop(0, init)
 }
 
 def values(hash) {
-  with acc, _, v <- fold(hash, [])
-  acc |> @vectorPush(v)
+  with acc, _, val <- fold(hash, [])
+  acc |> @vector_push(val)
 }
 
 def merge(fst, snd) {
-  with acc, k, v <- fold(snd, fst)
-  @hashInsert(acc, k, v)
+  with acc, key, val <- fold(snd, fst)
+  acc |> @hash_insert(key, val)
 }
 
 def map(hash, fn) {
-  with acc, k, v <- fold(hash, #{})
-  @hashInsert(acc, k, fn(k, v))
+  with acc, key, val <- fold(hash, #{})
+  acc |> @hash_insert(key, fn(key, val))
 }
 
 def filter(hash, pred) {
-  with acc, k, v <- fold(hash, #{})
-  if pred(k, v) { @hashInsert(acc, k, v) } else { acc }
+  with acc, key, val <- fold(hash, #{})
+  if pred(key, val) { acc |> @hash_insert(key, val) } else { acc }
 }
 
 def each(hash, fn) {
-  with _, k, v <- fold(hash, nil)
-  fn(k, v)
+  with _, key, val <- fold(hash, nil)
+  fn(key, val)
   nil
 }
 
 #{
-  length:  length,
-  isEmpty: isEmpty,
-  get:     get,
-  get!:    get!,
-  has:     has,
-  set:     set,
-  remove:  remove,
-  remove!: remove!,
-  update:  update,
-  update!: update!,
-  keys:    keys,
-  entries: entries,
-  values:  values,
-  fold:    fold,
-  merge:   merge,
-  map:     map,
-  filter:  filter,
-  each:    each,
+  length:     length,
+  is_empty:   is_empty,
+  get:        get,
+  get!:       get!,
+  has:        has,
+  set:        set,
+  set_in:     set_in,
+  set_in!:    set_in!,
+  remove:     remove,
+  remove!:    remove!,
+  update:     update,
+  update!:    update!,
+  update_in:  update_in,
+  update_in!: update_in!,
+  keys:       keys,
+  entries:    entries,
+  values:     values,
+  fold:       fold,
+  merge:      merge,
+  map:        map,
+  filter:     filter,
+  each:       each,
 }

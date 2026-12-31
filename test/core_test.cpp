@@ -70,28 +70,28 @@ static ut::suite<"core"> core_suite = [] {
   "ref"_test = [] {
     Test ok[]{
       {
-        .input    = "let c = @refNew(1); @refGet(c)",
+        .input    = "let c = @ref_new(1); @ref_get(c)",
         .expected = "1",
       },
       {
-        .input    = "let c = @refNew(1); let old = @refSet(c, 2); (old, @refGet(c))",
+        .input    = "let c = @ref_new(1); let old = @ref_set(c, 2); (old, @ref_get(c))",
         .expected = "(1, 2)",
       },
       {
-        .input    = "let a = @refNew(1); let b = @refNew(2); @refSwap(a, b); (@refGet(a), @refGet(b))",
+        .input    = "let a = @ref_new(1); let b = @ref_new(2); @ref_swap(a, b); (@ref_get(a), @ref_get(b))",
         .expected = "(2, 1)",
       },
       {
-        .input    = "let c = @refNew(nil); @refSet(c, c); @toString(c)",
+        .input    = "let c = @ref_new(nil); @ref_set(c, c); @to_string(c)",
         .expected = "<ref>",
       },
       {
         .input = R"(
           let make = || {
-            let n = @refNew(0)
+            let n = @ref_new(0)
             || {
-              @refSet(n, @refGet(n) + 1)
-              @refGet(n)
+              @ref_set(n, @ref_get(n) + 1)
+              @ref_get(n)
             }
           }
           let inc = make()
@@ -109,15 +109,15 @@ static ut::suite<"core"> core_suite = [] {
 
     Test err[]{
       {
-        .input    = "@refGet(1)",
+        .input    = "@ref_get(1)",
         .expected = "type error",
       },
       {
-        .input    = "@refSet(1, 2)",
+        .input    = "@ref_set(1, 2)",
         .expected = "type error",
       },
       {
-        .input    = "@refSwap(1, @refNew(2))",
+        .input    = "@ref_swap(1, @ref_new(2))",
         .expected = "type error",
       },
     };
@@ -131,19 +131,19 @@ static ut::suite<"core"> core_suite = [] {
   "pair"_test = [] {
     Test ok[]{
       {
-        .input    = "@pairNew(1, 2)",
+        .input    = "@pair_new(1, 2)",
         .expected = "(1, 2)",
       },
       {
-        .input    = "@pairFst(@pairNew(1, 2))",
+        .input    = "@pair_fst(@pair_new(1, 2))",
         .expected = "1",
       },
       {
-        .input    = "@pairSnd(@pairNew(1, 2))",
+        .input    = "@pair_snd(@pair_new(1, 2))",
         .expected = "2",
       },
       {
-        .input    = "@pairSwap(@pairNew(1, 2))",
+        .input    = "@pair_swap(@pair_new(1, 2))",
         .expected = "(2, 1)",
       },
     };
@@ -155,15 +155,15 @@ static ut::suite<"core"> core_suite = [] {
 
     Test err[]{
       {
-        .input    = "@pairFst(1)",
+        .input    = "@pair_fst(1)",
         .expected = "type error",
       },
       {
-        .input    = "@pairSnd(1)",
+        .input    = "@pair_snd(1)",
         .expected = "type error",
       },
       {
-        .input    = "@pairSwap(1)",
+        .input    = "@pair_swap(1)",
         .expected = "type error",
       },
     };
@@ -177,15 +177,15 @@ static ut::suite<"core"> core_suite = [] {
   "vector"_test = [] {
     Test ok[]{
       {
-        .input    = "@vectorPush([1, 2], 3)",
+        .input    = "@vector_push([1, 2], 3)",
         .expected = "[1, 2, 3]",
       },
       {
-        .input    = "@vectorPop([1, 2, 3])",
+        .input    = "@vector_pop([1, 2, 3])",
         .expected = "[1, 2]",
       },
       {
-        .input    = "@vectorSet([1, 2, 3], 1, 4)",
+        .input    = "@vector_set([1, 2, 3], 1, 4)",
         .expected = "[1, 4, 3]",
       },
     };
@@ -197,11 +197,11 @@ static ut::suite<"core"> core_suite = [] {
 
     Test err[]{
       {
-        .input    = "@vectorPop([])",
+        .input    = "@vector_pop([])",
         .expected = "value error",
       },
       {
-        .input    = "@vectorSet([1, 2], 2, 3)",
+        .input    = "@vector_set([1, 2], 2, 3)",
         .expected = "index error",
       },
     };
@@ -215,31 +215,31 @@ static ut::suite<"core"> core_suite = [] {
   "hash"_test = [] {
     Test ok[]{
       {
-        .input    = "@hashInsert(#{}, :a, 1)",
+        .input    = "@hash_insert(#{}, :a, 1)",
         .expected = "#{a: 1}",
       },
       {
-        .input    = "@hashLookup(#{ a: 1 }, :a)",
+        .input    = "@hash_lookup(#{ a: 1 }, :a)",
         .expected = "(some, 1)",
       },
       {
-        .input    = "@hashLookup(#{ a: 1 }, :b)",
+        .input    = "@hash_lookup(#{ a: 1 }, :b)",
         .expected = "nil",
       },
       {
-        .input    = "@hashMember(#{ a: 1 }, :a)",
+        .input    = "@hash_member(#{ a: 1 }, :a)",
         .expected = "true",
       },
       {
-        .input    = "@hashMember(#{ a: 1 }, :b)",
+        .input    = "@hash_member(#{ a: 1 }, :b)",
         .expected = "false",
       },
       {
-        .input    = "@hashRemove(#{ a: 1 }, :a)",
+        .input    = "@hash_remove(#{ a: 1 }, :a)",
         .expected = "#{}",
       },
       {
-        .input    = "@hashKeys(#{ a: 1 })",
+        .input    = "@hash_keys(#{ a: 1 })",
         .expected = "[a]",
       },
     };
@@ -249,122 +249,122 @@ static ut::suite<"core"> core_suite = [] {
       expect(result.has_value() and result->to_string() == tt.expected);
     }
 
-    auto bad = test_vm().eval("@hashKeys(1)");
+    auto bad = test_vm().eval("@hash_keys(1)");
     expect(!bad.has_value() and bad.error().contains("type error"));
   };
 
   "string"_test = [] {
     Test ok[]{
       {
-        .input    = R"(@stringContains("aloe", "lo"))",
+        .input    = R"(@string_contains("aloe", "lo"))",
         .expected = "true",
       },
       {
-        .input    = R"(@stringContains("aloe", "zz"))",
+        .input    = R"(@string_contains("aloe", "zz"))",
         .expected = "false",
       },
       {
-        .input    = R"(@stringStartsWith("aloe", "al"))",
+        .input    = R"(@string_starts_with("aloe", "al"))",
         .expected = "true",
       },
       {
-        .input    = R"(@stringStartsWith("aloe", "oe"))",
+        .input    = R"(@string_starts_with("aloe", "oe"))",
         .expected = "false",
       },
       {
-        .input    = R"(@stringEndsWith("aloe", "oe"))",
+        .input    = R"(@string_ends_with("aloe", "oe"))",
         .expected = "true",
       },
       {
-        .input    = R"(@stringEndsWith("aloe", "al"))",
+        .input    = R"(@string_ends_with("aloe", "al"))",
         .expected = "false",
       },
       {
-        .input    = R"(@stringIndexOf("aloe", "lo"))",
+        .input    = R"(@string_index_of("aloe", "lo"))",
         .expected = "1",
       },
       {
-        .input    = R"(@stringIndexOf("aloe", "zz"))",
+        .input    = R"(@string_index_of("aloe", "zz"))",
         .expected = "nil",
       },
       {
-        .input    = R"(@stringSlice("aloe", 1, 3))",
+        .input    = R"(@string_slice("aloe", 1, 3))",
         .expected = "lo",
       },
       {
-        .input    = R"(@stringSlice("aloe", 0, 4))",
+        .input    = R"(@string_slice("aloe", 0, 4))",
         .expected = "aloe",
       },
       {
-        .input    = R"(@stringSlice("aloe", 2, 2))",
+        .input    = R"(@string_slice("aloe", 2, 2))",
         .expected = "",
       },
       {
-        .input    = R"(@stringTrim("  aloe  "))",
+        .input    = R"(@string_trim("  aloe  "))",
         .expected = "aloe",
       },
       {
-        .input    = R"(@stringTrim("   "))",
+        .input    = R"(@string_trim("   "))",
         .expected = "",
       },
       {
-        .input    = R"(@stringTrimStart("  aloe  "))",
+        .input    = R"(@string_trim_start("  aloe  "))",
         .expected = "aloe  ",
       },
       {
-        .input    = R"(@stringTrimEnd("  aloe  "))",
+        .input    = R"(@string_trim_end("  aloe  "))",
         .expected = "  aloe",
       },
       {
-        .input    = R"(@stringToUpper("aloe"))",
+        .input    = R"(@string_to_upper("aloe"))",
         .expected = "ALOE",
       },
       {
-        .input    = R"(@stringToLower("ALOE"))",
+        .input    = R"(@string_to_lower("ALOE"))",
         .expected = "aloe",
       },
       {
-        .input    = R"(@stringReplace("a-b-c", "-", ":"))",
+        .input    = R"(@string_replace("a-b-c", "-", ":"))",
         .expected = "a:b:c",
       },
       {
-        .input    = R"(@stringReplace("aloe", "", ":"))",
+        .input    = R"(@string_replace("aloe", "", ":"))",
         .expected = "aloe",
       },
       {
-        .input    = R"(@stringReplace("aloe", "z", "x"))",
+        .input    = R"(@string_replace("aloe", "z", "x"))",
         .expected = "aloe",
       },
       {
-        .input    = R"(@stringRepeat("a", 3))",
+        .input    = R"(@string_repeat("a", 3))",
         .expected = "aaa",
       },
       {
-        .input    = R"(@stringRepeat("a", 0))",
+        .input    = R"(@string_repeat("a", 0))",
         .expected = "",
       },
       {
-        .input    = R"(@stringRepeat("", 3))",
+        .input    = R"(@string_repeat("", 3))",
         .expected = "",
       },
       {
-        .input    = R"(@stringCharAt("aloe", 0))",
+        .input    = R"(@string_char_at("aloe", 0))",
         .expected = "a",
       },
       {
-        .input    = R"(@stringCharAt("aloe", 3))",
+        .input    = R"(@string_char_at("aloe", 3))",
         .expected = "e",
       },
       {
-        .input    = R"(@stringSplit("a,b,c", ","))",
+        .input    = R"(@string_split("a,b,c", ","))",
         .expected = "[a, b, c]",
       },
       {
-        .input    = R"(@stringSplit("abc", ""))",
+        .input    = R"(@string_split("abc", ""))",
         .expected = "[a, b, c]",
       },
       {
-        .input    = R"(@stringJoin(["a", "b", "c"], ","))",
+        .input    = R"(@string_join(["a", "b", "c"], ","))",
         .expected = "a,b,c",
       },
     };
@@ -376,91 +376,91 @@ static ut::suite<"core"> core_suite = [] {
 
     Test err[]{
       {
-        .input    = R"(@stringContains(1, "a"))",
+        .input    = R"(@string_contains(1, "a"))",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringStartsWith(1, "a"))",
+        .input    = R"(@string_starts_with(1, "a"))",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringEndsWith(1, "a"))",
+        .input    = R"(@string_ends_with(1, "a"))",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringIndexOf(1, "a"))",
+        .input    = R"(@string_index_of(1, "a"))",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringSlice("aloe", 3, 1))",
+        .input    = R"(@string_slice("aloe", 3, 1))",
         .expected = "index error",
       },
       {
-        .input    = R"(@stringSlice("aloe", -1, 2))",
+        .input    = R"(@string_slice("aloe", -1, 2))",
         .expected = "index error",
       },
       {
-        .input    = R"(@stringSlice("aloe", 0, 9))",
+        .input    = R"(@string_slice("aloe", 0, 9))",
         .expected = "index error",
       },
       {
-        .input    = "@stringSlice(1, 0, 1)",
+        .input    = "@string_slice(1, 0, 1)",
         .expected = "type error",
       },
       {
-        .input    = "@stringTrim(1)",
+        .input    = "@string_trim(1)",
         .expected = "type error",
       },
       {
-        .input    = "@stringTrimStart(1)",
+        .input    = "@string_trim_start(1)",
         .expected = "type error",
       },
       {
-        .input    = "@stringTrimEnd(1)",
+        .input    = "@string_trim_end(1)",
         .expected = "type error",
       },
       {
-        .input    = "@stringToUpper(1)",
+        .input    = "@string_to_upper(1)",
         .expected = "type error",
       },
       {
-        .input    = "@stringToLower(1)",
+        .input    = "@string_to_lower(1)",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringReplace(1, "a", "b"))",
+        .input    = R"(@string_replace(1, "a", "b"))",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringRepeat("a", -1))",
+        .input    = R"(@string_repeat("a", -1))",
         .expected = "value error",
       },
       {
-        .input    = R"(@stringRepeat("a", 1.5))",
+        .input    = R"(@string_repeat("a", 1.5))",
         .expected = "type error",
       },
       {
-        .input    = "@stringRepeat(1, 2)",
+        .input    = "@string_repeat(1, 2)",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringCharAt("aloe", -1))",
+        .input    = R"(@string_char_at("aloe", -1))",
         .expected = "index error",
       },
       {
-        .input    = R"(@stringCharAt("aloe", 4))",
+        .input    = R"(@string_char_at("aloe", 4))",
         .expected = "index error",
       },
       {
-        .input    = R"(@stringCharAt("aloe", 1.5))",
+        .input    = R"(@string_char_at("aloe", 1.5))",
         .expected = "type error",
       },
       {
-        .input    = "@stringCharAt(1, 0)",
+        .input    = "@string_char_at(1, 0)",
         .expected = "type error",
       },
       {
-        .input    = R"(@stringJoin([1], ","))",
+        .input    = R"(@string_join([1], ","))",
         .expected = "type error",
       },
     };
@@ -543,71 +543,71 @@ static ut::suite<"core"> core_suite = [] {
   "convert"_test = [] {
     Test ok[]{
       {
-        .input    = "@toString(nil)",
+        .input    = "@to_string(nil)",
         .expected = "nil",
       },
       {
-        .input    = "@toString(true)",
+        .input    = "@to_string(true)",
         .expected = "true",
       },
       {
-        .input    = "@toString(1)",
+        .input    = "@to_string(1)",
         .expected = "1",
       },
       {
-        .input    = R"(@toString("aloe"))",
+        .input    = R"(@to_string("aloe"))",
         .expected = "aloe",
       },
       {
-        .input    = "@toString([])",
+        .input    = "@to_string([])",
         .expected = "[]",
       },
       {
-        .input    = "@toString([1, 2])",
+        .input    = "@to_string([1, 2])",
         .expected = "[1, 2]",
       },
       {
-        .input    = "@toInteger(1)",
+        .input    = "@to_integer(1)",
         .expected = "1",
       },
       {
-        .input    = "@toInteger(1.9)",
+        .input    = "@to_integer(1.9)",
         .expected = "1",
       },
       {
-        .input    = R"(@toInteger("-3"))",
+        .input    = R"(@to_integer("-3"))",
         .expected = "-3",
       },
       {
-        .input    = "@toReal(1)",
+        .input    = "@to_real(1)",
         .expected = "1",
       },
       {
-        .input    = "@toReal(1.5)",
+        .input    = "@to_real(1.5)",
         .expected = "1.5",
       },
       {
-        .input    = R"(@toReal("1.5"))",
+        .input    = R"(@to_real("1.5"))",
         .expected = "1.5",
       },
       {
-        .input    = "@toVector([1, 2])",
+        .input    = "@to_vector([1, 2])",
         .expected = "[1, 2]",
       },
       {
-        .input    = R"(@toVector("abc"))",
+        .input    = R"(@to_vector("abc"))",
         .expected = "[a, b, c]",
       },
       {
-        .input    = "@toVector(#{ a: 1 })",
+        .input    = "@to_vector(#{ a: 1 })",
         .expected = "[(a, 1)]",
       },
       {
-        .input    = "@toHash([(:a, 1)])",
+        .input    = "@to_hash([(:a, 1)])",
         .expected = "#{a: 1}",
       },
       {
-        .input    = "@toHash(#{ a: 1 })",
+        .input    = "@to_hash(#{ a: 1 })",
         .expected = "#{a: 1}",
       },
     };
@@ -619,47 +619,47 @@ static ut::suite<"core"> core_suite = [] {
 
     Test err[]{
       {
-        .input    = "@toInteger(true)",
+        .input    = "@to_integer(true)",
         .expected = "type error",
       },
       {
-        .input    = "@toInteger(nil)",
+        .input    = "@to_integer(nil)",
         .expected = "type error",
       },
       {
-        .input    = R"(@toInteger("1.5"))",
+        .input    = R"(@to_integer("1.5"))",
         .expected = "value error",
       },
       {
-        .input    = R"(@toInteger("99999999999999999999999"))",
+        .input    = R"(@to_integer("99999999999999999999999"))",
         .expected = "value error",
       },
       {
-        .input    = "@toReal(true)",
+        .input    = "@to_real(true)",
         .expected = "type error",
       },
       {
-        .input    = "@toReal(nil)",
+        .input    = "@to_real(nil)",
         .expected = "type error",
       },
       {
-        .input    = R"(@toReal(""))",
+        .input    = R"(@to_real(""))",
         .expected = "value error",
       },
       {
-        .input    = R"(@toReal("abc"))",
+        .input    = R"(@to_real("abc"))",
         .expected = "value error",
       },
       {
-        .input    = R"(@toReal("1.5x"))",
+        .input    = R"(@to_real("1.5x"))",
         .expected = "value error",
       },
       {
-        .input    = "@toVector(1)",
+        .input    = "@to_vector(1)",
         .expected = "type error",
       },
       {
-        .input    = "@toHash([1])",
+        .input    = "@to_hash([1])",
         .expected = "type error",
       },
     };
@@ -757,11 +757,11 @@ static ut::suite<"core"> core_suite = [] {
         .expected = "2.718281828459045",
       },
       {
-        .input    = "@minInt()",
+        .input    = "@min_int()",
         .expected = "-9223372036854775808",
       },
       {
-        .input    = "@maxInt()",
+        .input    = "@max_int()",
         .expected = "9223372036854775807",
       },
       {
