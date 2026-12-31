@@ -11,17 +11,23 @@ let read_all ic =
   Buffer.contents buf
 ;;
 
+let read_file path =
+  let ic = open_in path in
+  let content = read_all ic in
+  close_in ic;
+  content
+;;
+
 let () =
-  let src =
+  let max, src =
     match Sys.argv with
-    | [| _ |] -> read_all stdin
-    | [| _; path |] ->
-      let ic = open_in path in
-      let s = read_all ic in
-      close_in ic;
-      s
+    | [| _ |] -> None, read_all stdin
+    | [| _; "--max"; width |] -> Some (int_of_string width), read_all stdin
+    | [| _; path |] -> None, read_file path
+    | [| _; "--max"; width; path |] | [| _; path; "--max"; width |] ->
+      Some (int_of_string width), read_file path
     | _ ->
-      prerr_endline "usage: aloe-fmt [file]";
+      prerr_endline "usage: aloe-fmt [--max N] [file]";
       exit 2
   in
   let lexbuf = Lexing.from_string src in
@@ -33,5 +39,5 @@ let () =
   in
   let stmts = Parser.prog next lexbuf in
   let cmnts = Lexer.comments !state |> Comment.assign stmts in
-  print_string (Formatter.format stmts cmnts)
+  print_string (Formatter.format ?max stmts cmnts)
 ;;

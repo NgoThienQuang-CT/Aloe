@@ -22,13 +22,6 @@ target("aloe-lib")
         "-fno-rtti",
         { public = true }
     )
-    if is_mode("debug") then
-        add_cxxflags("-O1", "-fsanitize=address,undefined", { public = true })
-        add_ldflags("-fsanitize=address,undefined", { public = true })
-    end
-    if is_mode("release") then
-        set_policy("build.optimization.lto", true)
-    end
 target_end()
 
 target("aloe")
